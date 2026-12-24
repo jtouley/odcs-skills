@@ -1,0 +1,125 @@
+# ODCS data contract for the sales tables, derived from orders.sql (postgres 16, schema "sales").
+# Everything below comes from that DDL unless marked TODO.
+apiVersion: v3.2.0
+kind: DataContract
+id: sales-contract
+name: Sales
+version: 0.1.0
+status: draft
+domain: sales
+description:
+  purpose: Tells the analytics team what they can rely on in the sales orders and customers tables.
+  # TODO: usage and limitations (what the data must not be used for, known gaps) - not stated yet.
+
+# TODO: team (owners) - not agreed yet, so left out.
+# TODO: slaProperties (freshness, retention, availability...) - not agreed yet, so left out.
+# TODO: servers - the DDL says postgres 16, schema "sales"; host, port and database were not given.
+
+schema:
+  - name: customers
+    id: customers
+    physicalName: customers        # sales.customers
+    physicalType: table
+    description: 'TODO: business description. One row per customer.'
+    dataGranularityDescription: One row per customer_id.
+    properties:
+      - name: customer_id
+        id: customer_id
+        logicalType: integer
+        physicalType: BIGINT
+        description: Customer identifier.
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+      - name: email
+        logicalType: string
+        physicalType: VARCHAR(320)
+        description: 'Customer email address. TODO: classification (looks like personal data; no sensitivity level was given).'
+        required: true
+        unique: true
+        logicalTypeOptions:
+          maxLength: 320
+      - name: country_code
+        logicalType: string
+        physicalType: CHAR(2)
+        description: 'TODO: meaning and code standard (the DDL only says two characters).'
+        required: true
+        logicalTypeOptions:
+          maxLength: 2
+      - name: created_at
+        logicalType: timestamp
+        physicalType: TIMESTAMPTZ
+        description: 'Defaults to now() on insert. TODO: confirm it means when the customer record was created.'
+        required: true
+        logicalTypeOptions:
+          timezone: true
+
+  - name: orders
+    id: orders
+    physicalName: orders           # sales.orders
+    physicalType: table
+    description: 'TODO: business description. One row per order.'
+    dataGranularityDescription: One row per order_id.
+    properties:
+      - name: order_id
+        id: order_id
+        logicalType: string
+        physicalType: UUID
+        description: Order identifier.
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        logicalTypeOptions:
+          format: uuid
+      - name: customer_id
+        logicalType: integer
+        physicalType: BIGINT
+        description: The customer who placed the order (foreign key to customers.customer_id).
+        required: true
+        relationships:
+          - to: customers.customer_id
+      - name: status
+        logicalType: string
+        physicalType: VARCHAR(16)
+        description: 'Order status. TODO: define what each status means.'
+        required: true
+        logicalTypeOptions:
+          maxLength: 16
+        enum:
+          - value: pending
+          - value: paid
+          - value: shipped
+          - value: cancelled
+      - name: total_amount
+        logicalType: number
+        physicalType: NUMERIC(12,2)
+        description: 'Order total, never negative. TODO: confirm whether it includes tax, shipping and discounts.'
+        required: true
+        logicalTypeOptions:
+          minimum: 0
+      - name: currency
+        logicalType: string
+        physicalType: CHAR(3)
+        description: 'Currency of total_amount. TODO: code standard (the DDL only says three characters).'
+        required: true
+        logicalTypeOptions:
+          maxLength: 3
+      - name: line_items
+        logicalType: object
+        physicalType: JSONB
+        description: 'Order line items as JSON; nullable. The shape is not defined in the DDL. TODO: document its fields.'
+      - name: placed_at
+        logicalType: timestamp
+        physicalType: TIMESTAMPTZ
+        description: When the order was placed.
+        required: true
+        logicalTypeOptions:
+          timezone: true
+      - name: shipped_at
+        logicalType: timestamp
+        physicalType: TIMESTAMPTZ
+        description: 'When the order was shipped; nullable. TODO: confirm it is null until the order ships.'
+        logicalTypeOptions:
+          timezone: true
