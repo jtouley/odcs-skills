@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 452" width="660" height="452" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, &apos;Segoe UI&apos;, &apos;Noto Sans&apos;, Helvetica, Arial, sans-serif">
+<title id="t">Both of these pass validation</title>
+<desc id="d">Two ways to record that a dash means no reported cases. The first uses customProperties with a made-up property name, flagCodes, which only the author's own code understands. The second uses the standard's own enum field, with a value and a label, which any tool that reads ODCS understands. Both pass schema validation.</desc>
+<text x="8" y="34" font-size="32" font-weight="600" fill="#1f2328">Both of these pass validation</text>
+<text x="8" y="72" font-size="26" fill="#59636e">A tool can read only the second</text>
+<rect x="8" y="98" width="644" height="162" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="2"/>
+<text x="28" y="134" font-size="22" font-weight="600" fill="#9a6700">△ A name I made up</text>
+<text x="28" y="172" font-size="21" font-family="ui-monospace, SFMono-Regular, &apos;SF Mono&apos;, Menlo, Consolas, &apos;Liberation Mono&apos;, monospace" fill="#1f2328" xml:space="preserve">customProperties:</text>
+<text x="28" y="202" font-size="21" font-family="ui-monospace, SFMono-Regular, &apos;SF Mono&apos;, Menlo, Consolas, &apos;Liberation Mono&apos;, monospace" fill="#1f2328" xml:space="preserve">  - property: flagCodes</text>
+<text x="28" y="232" font-size="21" font-family="ui-monospace, SFMono-Regular, &apos;SF Mono&apos;, Menlo, Consolas, &apos;Liberation Mono&apos;, monospace" fill="#1f2328" xml:space="preserve">    value: {"-": "no reported cases"}</text>
+<rect x="8" y="278" width="644" height="162" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="2"/>
+<text x="28" y="314" font-size="22" font-weight="600" fill="#0b6b69">✓ The standard's own field</text>
+<text x="28" y="352" font-size="21" font-family="ui-monospace, SFMono-Regular, &apos;SF Mono&apos;, Menlo, Consolas, &apos;Liberation Mono&apos;, monospace" fill="#1f2328" xml:space="preserve">enum:</text>
+<text x="28" y="382" font-size="21" font-family="ui-monospace, SFMono-Regular, &apos;SF Mono&apos;, Menlo, Consolas, &apos;Liberation Mono&apos;, monospace" fill="#1f2328" xml:space="preserve">  - value: "-"</text>
+<text x="28" y="412" font-size="21" font-family="ui-monospace, SFMono-Regular, &apos;SF Mono&apos;, Menlo, Consolas, &apos;Liberation Mono&apos;, monospace" fill="#1f2328" xml:space="preserve">    label: no reported cases</text>
+</svg>

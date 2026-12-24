@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 416" width="660" height="416" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, &apos;Segoe UI&apos;, &apos;Noto Sans&apos;, Helvetica, Arial, sans-serif">
+<title id="t">How it works, in three steps</title>
+<desc id="d">You ask your coding agent for a data contract, from DDL, dbt models, a schema or a plain description. It writes it the standard's way, with the fields ODCS already has and nothing it made up. It checks it and explains: each error names the real cause, with the fix.</desc>
+<path d="M34 96V140M34 244V288" stroke="#d1d9e0" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(0 0)"><rect x="8" y="8" width="52" height="72" rx="4" stroke="#59636e" stroke-width="3" fill="none"/><path d="M20 24h28M20 34h20" stroke="#59636e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><text x="34" y="70" font-size="28" font-weight="600" fill="#0b6b69" text-anchor="middle">?</text></g>
+<g transform="translate(0 148)"><rect x="8" y="8" width="52" height="72" rx="4" stroke="#59636e" stroke-width="3" fill="none"/><path d="M20 22h10M20 32h28" stroke="#59636e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M24 44h20M24 54h20M24 64h12" stroke="#0b6b69" stroke-width="3" stroke-linecap="round" fill="none"/></g>
+<g transform="translate(0 296)"><rect x="8" y="8" width="52" height="72" rx="4" stroke="#59636e" stroke-width="3" fill="none"/><path d="M20 22h28M20 32h28M20 42h18" stroke="#59636e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="56" cy="66" r="15" fill="#ffffff" stroke="#0b6b69" stroke-width="3"/><path d="M49 66l5 5 9-10" stroke="#0b6b69" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+<text x="112" y="32" font-size="32" font-weight="600" fill="#1f2328">You ask for a data contract</text>
+<text x="112" y="72" font-size="28" fill="#59636e">From DDL, dbt models, a schema</text>
+<text x="112" y="108" font-size="28" fill="#59636e">or a plain description</text>
+<text x="112" y="180" font-size="32" font-weight="600" fill="#1f2328">It writes it the standard's way</text>
+<text x="112" y="220" font-size="28" fill="#59636e">With the fields ODCS already has,</text>
+<text x="112" y="256" font-size="28" fill="#59636e">and nothing it made up</text>
+<text x="112" y="328" font-size="32" font-weight="600" fill="#1f2328">It checks it and explains</text>
+<text x="112" y="368" font-size="28" fill="#59636e">Each error names the real cause,</text>
+<text x="112" y="404" font-size="28" fill="#59636e">with the fix</text>
+</svg>

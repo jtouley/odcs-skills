@@ -1,0 +1,16 @@
+# Three mistakes an agent often makes. Run the validator on this file to see how each is reported.
+apiVersion: v3.2.0
+kind: DataContract
+id: orders-contract
+version: 1.0.0
+status: draft
+schema:
+  - name: orders
+    properties:
+      - name: amount
+        logicalType: decimal
+        nullable: false
+        quality:
+          - metric: nullValues
+            mustBe: 0
+            element: orders.amount
