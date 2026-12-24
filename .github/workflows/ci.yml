@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.9"
+          python-version: "3.x" # the runner image no longer offers 3.9, the oldest version the scripts support
       - run: pip install pyyaml "jsonschema>=4.18" pytest ruff
       - run: ruff check skills tests && ruff format --check skills tests
       - run: pytest -q
