@@ -74,7 +74,7 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    key that rests on indirect evidence, such as code or a test, and say what the evidence is), and what is left
    as a `TODO` for the user to decide. End with the validator's result line, copied exactly:
    ```text
-   orders.odcs.yaml: VALID  [apiVersion v3.2.0; schema .../odcs-json-schema-v3.2.0.json sha256:015669375144]
+   orders.odcs.yaml: VALID  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json sha256:015669375144]
    ```
    "Validation passed" isn't enough: the published schema changes without a new version number, and this line
    says which copy was used. If you validated some other way, say how instead.

@@ -300,3 +300,16 @@ def test_an_unquoted_yes_or_no_is_not_turned_into_true_or_false(tmp_path, word, 
     )
     message = run("--schema", PACKAGED, contract, cwd=tmp_path)[1][0]["errors"][0]["message"]
     assert message.endswith(f'quote it: `{{"value": "{quoted}"}}`')
+
+
+def test_the_result_line_names_the_schema_without_its_folders(tmp_path, monkeypatch, capsys):
+    folder = tmp_path / "a-persons-name"
+    folder.mkdir()
+    (folder / NAME).write_text(json.dumps(SCHEMA))
+    (folder / "x.odcs.yaml").write_text("apiVersion: v3.2.0\nkind: DataContract\nid: a\n")
+    monkeypatch.chdir(folder)
+    assert vc.main(["x.odcs.yaml"]) == 0
+    line = capsys.readouterr().out
+    assert f"schema {NAME} sha256:" in line and "a-persons-name" not in line
+    vc.main(["--json", "x.odcs.yaml"])
+    assert json.loads(capsys.readouterr().out)[0]["schema"] == str(folder / NAME)
