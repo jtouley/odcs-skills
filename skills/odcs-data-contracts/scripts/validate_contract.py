@@ -478,7 +478,8 @@ def main(argv=None) -> int:
             print(f"{r['file']}: NOT CHECKED  {r['errors'][0]['message']}")
             continue
         head = "VALID" if r["valid"] else f"INVALID ({len(r['errors'])} error{'s' * (len(r['errors']) != 1)})"
-        used = f"schema {r['schema']} sha256:{r['schemaSha256']}" if r["schema"] else "no schema"
+        # Only the file name: the full path, in --json, can include a user name, and this line gets pasted around.
+        used = f"schema {Path(r['schema']).name} sha256:{r['schemaSha256']}" if r["schema"] else "no schema"
         print(f"{r['file']}: {head}  [apiVersion {r['apiVersion']}; {used}]")
         for e in r["errors"]:
             print(f"  ERROR   {e['path']}: {e['message']}")
