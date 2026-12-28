@@ -1,7 +1,8 @@
 name: CI
 
-# Runs the validator against the ODCS project's own examples and negative tests, on every change here
-# and once a week, so a change to the standard that the skills don't cover shows up as a failure.
+# Runs the validator against the ODCS project's own examples and negative tests. A change here is checked
+# against the ODCS commit in .github/odcs-reviewed, so a change to the standard can't fail an unrelated pull
+# request. The weekly run checks the standard's main and dev branches instead.
 on:
   push:
     branches: [main]
@@ -18,21 +19,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        odcs-ref: [main, dev]
+        odcs-ref: ${{ fromJSON(github.event_name == 'schedule' && '["main", "dev"]' || '["reviewed"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: reviewed
+        run: echo "commit=$(cat .github/odcs-reviewed)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bitol-io/open-data-contract-standard
-          ref: ${{ matrix.odcs-ref }}
+          ref: ${{ matrix.odcs-ref == 'reviewed' && steps.reviewed.outputs.commit || matrix.odcs-ref }}
           path: odcs
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x" # the runner image no longer offers 3.9, the oldest version the scripts support
       - run: pip install pyyaml "jsonschema>=4.18" pytest ruff
-      - run: ruff check skills tests && ruff format --check skills tests
+      - run: ruff check .github skills tests && ruff format --check .github skills tests
       - run: pytest -q
       - run: python skills/odcs-data-contracts/scripts/selftest.py odcs
+      - name: The packaged schema is the one from the reviewed commit
+        if: matrix.odcs-ref == 'reviewed'
+        run: cmp odcs/schema/odcs-json-schema-v3.2.0.json skills/odcs-data-contracts/assets/packaged-odcs-json-schema-v3.2.0.json

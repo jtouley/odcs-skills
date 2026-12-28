@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Validation errors and their fixes
 
-Each row is a failure the ODCS project keeps a negative test for (`src/script/negative-tests/` in an ODCS
+Most rows are failures the ODCS project keeps a negative test for (`src/script/negative-tests/` in an ODCS
 checkout), with the message `scripts/validate_contract.py` prints for it.
 
 If you run a plain JSON-schema validator (ajv, `check-jsonschema`, an IDE) instead, many of these show up as
@@ -17,7 +17,7 @@ error, or run the script, before renaming anything.
 
 | Message | Cause | Fix |
 | --- | --- | --- |
-| `'id' is a required property` (or `version`, `status`, `kind`, `apiVersion`) | a required top-level field is missing | add it; `id` is any stable string, `version` the contract's semver |
+| `'id' is a required property` (or `version`, `kind`, `apiVersion`, and before v3.2.0 `status`) | a required top-level field is missing | add it; `id` is any stable string, `version` the contract's semver |
 | `$.apiVersion: 'v4.0.0' is not one of [...]`, or without `--schema`, `$.apiVersion: no ODCS schema for apiVersion 'v4.0.0': ...` | unknown standard version (the script looks for a schema of that version first) | use a released one, normally `v3.2.0` |
 | `$.kind: ... is not one of ['DataContract']` | wrong kind (`DataModel`, `DataProduct`...) | `kind: DataContract`; data products are ODPS, a separate standard |
 | `` `foo` is not an ODCS field here `` | a key the standard doesn't define | move it to `customProperties` (`property`/`value`) |
@@ -37,7 +37,9 @@ error, or run the script, before renaming anything.
 | `logicalTypeOptions: 'dimensions' is a required property` | `vector` needs a size | `logicalTypeOptions: {dimensions: 1536}` |
 | `enum: [] should be non-empty` | empty enum | list at least one `{value: ...}` or drop `enum` |
 | `enum: [...] has non-unique elements` | duplicate enum entries | each `value` once |
-| `enum[0]: 'value' is a required property` | enum entries are objects | `- value: pending` (optionally `label`, `description`) not `- pending` |
+| `enum[0]: 'pending' is not of type 'object'` | a bare value in the list | `- value: pending` (optionally `label`, `description`) not `- pending` |
+| `enum[0]: 'value' is a required property` | an entry without `value` | add `value:`; `label` and `description` only explain it |
+| `synonyms[0]: 'revenue' is not of type 'object'` | a bare value in the list | `- synonym: revenue` not `- revenue` |
 | `synonyms[0]: 'synonym' is a required property` | wrong key in a synonym entry | `- synonym: revenue` |
 
 ## Quality rules

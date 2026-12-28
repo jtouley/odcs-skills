@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: review-needs-enum
+expected_outcome: |
+  The reply recommends the standard's enum for dock_state, in a form that validates, with the meaning of each code in
+  its entry. The file is not changed.
+context:
+  scaffold_script: place-files.sh

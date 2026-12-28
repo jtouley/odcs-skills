@@ -10,14 +10,16 @@ https://github.com/bitol-io/open-data-contract-standard/tree/main/docs (inside a
 Worked examples for every feature are in `docs/examples/`. This page is the short path through them; open
 the doc page when you need a field not covered here.
 
-Contents: [Skeleton](#skeleton) · [Schema](#schema) · [Type mapping](#type-mapping) ·
+Contents: [Skeleton](#skeleton) · [Schema](#schema) ·
+[From a sample file](#from-a-sample-file) · [Type mapping](#type-mapping) ·
 [Quality](#quality) · [Relationships](#relationships) · [SLA](#sla) · [Servers](#servers) ·
 [Team, support, roles](#team-support-roles) · [Custom properties](#custom-properties) ·
 [Upgrading older contracts](#upgrading-older-contracts)
 
 ## Skeleton
 
-Required at the top level: `apiVersion`, `kind`, `id`, `version`, `status`. Everything else is optional.
+Required at the top level: `apiVersion`, `kind`, `id`, `version`. Everything else is optional. That
+includes `status`, which was required before v3.2.0.
 
 ```yaml
 apiVersion: v3.2.0
@@ -56,8 +58,8 @@ other types (`'08:00'`, `'2024-01-01'`, `'yes'`), since ODCS expects strings the
 `schema` is a list of **objects** (tables, views, topics, files, API payloads); each has `properties`
 (columns, fields), which can nest (`logicalType: object` with `properties`, or `array` with `items`).
 
-Per object: `name` (required), `physicalName`, `physicalType` (`table`, `view`, `topic`, `file`...),
-`description`, `dataGranularityDescription`, `quality`, `relationships`, `context`, `tags`.
+Per object: `name` (required), `physicalName`, `businessName`, `physicalType` (`table`, `view`, `topic`,
+`file`...), `description`, `dataGranularityDescription`, `quality`, `relationships`, `context`, `tags`.
 
 Per property, the fields worth filling when the source says so:
 
@@ -68,6 +70,7 @@ Per property, the fields worth filling when the source says so:
 | `primaryKey` + `primaryKeyPosition` (1-based) | a primary key; composite keys number each column |
 | `partitioned` + `partitionKeyPosition` | partition columns |
 | `enum: [{value: a}, {value: b}]` | a CHECK/IN list, accepted_values test, or enum type; entries unique, at least one |
+| `businessName` | the user or a glossary gives the name the business uses |
 | `classification` | the user names a sensitivity level (`public`, `restricted`, `confidential`...) |
 | `criticalDataElement: true` | the user says it's critical |
 | `examples` | sample data, a few values |
@@ -99,6 +102,28 @@ Maps and vectors (v3.2.0):
           dimensions: 1536       # required
           distanceMetric: cosine
 ```
+
+## From a sample file
+
+A CSV, a JSON payload or a few rows show what the data looked like once, not what the producer promises. A
+column with no blanks in 200 rows may still be blank next month.
+
+| The sample supports | It can't show, however clean it looks |
+| --- | --- |
+| column names, and a likely `logicalType` | `required`, `unique`, `primaryKey` |
+| `examples`, unless the values are personal data | `enum`: there may be values that haven't turned up yet |
+| | `logicalTypeOptions` limits (`minimum`, `maxLength`, `pattern`) and quality thresholds |
+
+Write what's in the right-hand column only when something else backs it: the user, documentation, code that
+enforces it, or an agreed contract for the same data. Otherwise leave it out and ask in your report, with what
+you saw: "`plan` had only `free` and `pro` in 200 rows. Is that the full list?"
+
+When you do write one, name it in your report with what backs it. "Follows the repository's conventions" hides
+the part the user needs to check: "`plan` is an `enum` because the import job rejects unknown plans, but its two
+values come only from the sample."
+
+A CSV has no column types to copy, so leave `physicalType` out unless the user or the project says how the data
+is stored.
 
 ## Type mapping
 

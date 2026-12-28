@@ -45,15 +45,16 @@ an agent with the skills installed wrote this, and left the owners and SLAs out:
 ```
 
 ```text
-sales.odcs.yaml: VALID  [apiVersion v3.2.0; schema .../odcs-json-schema-v3.2.0.json sha256:015669375144]
+sales.odcs.yaml: VALID  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json (cached from ref main) sha256:015669375144]
 ```
 
 That is an excerpt of one unedited run. The whole input and output are in
 [`examples/sales/`](examples/sales/).
 
 **Status:** version 0.1.0, new, and maintained by one person. It follows ODCS v3.2.0. The skills were written
-and tried with Claude Code. Other agents can install them, but I haven't tested how well they follow them. This
-is an independent project and is not part of Bitol, which maintains the standard.
+with Claude Code and have had a few test runs in Codex and Antigravity, described in
+[#9](https://github.com/jtouley/odcs-skills/pull/9). This is an independent project and is not part of Bitol,
+which maintains the standard.
 
 ## Quick start
 
@@ -109,7 +110,7 @@ $.schema[0].properties[0].quality[0]: Unevaluated properties are not allowed ('e
 This validator says what each should be:
 
 ```text
-examples/broken.odcs.yaml: INVALID (3 errors)  [apiVersion v3.2.0; schema .../odcs-json-schema-v3.2.0.json sha256:015669375144]
+examples/broken.odcs.yaml: INVALID (3 errors)  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json (cached from ref main) sha256:015669375144]
   ERROR   $.schema[0].properties[0].logicalType: 'decimal' is not one of ['string', 'date', 'timestamp', 'time', 'number', 'integer', 'object', 'array', 'boolean', 'map', 'vector']
   ERROR   $.schema[0].properties[0].nullable: `nullable` is not an ODCS field here: use `required: true` for non-null; the default is nullable.
   ERROR   $.schema[0].properties[0].quality[0].element: `element` is not allowed here: quality rules attach to the schema object or property they sit under; there is no `element` key (SLA entries are the exception).
@@ -160,10 +161,13 @@ python skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sa
 
 - **Where the schema comes from.** The validator looks for `odcs-json-schema-<apiVersion>.json` in the
   contract's folder and the working directory, and above them up to the repository root. If there is none it
-  downloads the file from the ODCS repository and caches it under `~/.cache/odcs-schemas`. It prints the path
-  and SHA-256 of the schema it used, because the published schema for a version sometimes changes.
-- **Exit status.** 0 when every contract is valid (warnings allowed), 1 when any is invalid, 2 when a file is
-  missing, isn't YAML, or the schema couldn't be downloaded.
+  downloads the file from the ODCS repository and caches it under `~/.cache/odcs-schemas`. With no network, as
+  in many agent sandboxes, it uses [the v3.2.0 copy packaged with the skill](skills/odcs-data-contracts/assets/SOURCE.md)
+  and says so. It prints where the schema came from and its SHA-256, because the published schema for a version
+  sometimes changes.
+- **Exit status.** 0 when every contract is valid (warnings allowed), 1 when any is invalid, 2 when any
+  couldn't be checked (it is missing or isn't YAML, or no usable schema was found) or the script couldn't run.
+  Contracts that can be checked are still reported.
 - **Warnings.** Deprecated fields such as top-level `dataProduct` and `quality[].rule`.
 
 ## Limitations
@@ -171,7 +175,8 @@ python skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sa
 - **The validator checks the schema, not your choices.** It passes a contract that uses a made-up property
   where `enum` would do. Only the skill's instructions cover that, and an agent can still ignore them.
 - **Small evidence.** I ran three tasks once each, scored on checks I wrote myself: 16 of 16 passed with the
-  skills and 12 without. The tasks are in [`evals/`](evals/). Nobody else has measured it.
+  skills and 12 without. The tasks are in [`evals/`](evals/), with three added since, for mistakes that turned up
+  in Codex and Antigravity. Nobody else has measured it.
 - **ODCS v3.2.0 only for writing.** The validator checks older versions against their own schemas, but the
   authoring guidance is written for v3.2.0.
 - **It doesn't replace the standard.** The
@@ -188,7 +193,7 @@ them. Pull requests are welcome. Before opening one:
 
 ```bash
 pip install pyyaml "jsonschema>=4.18" pytest ruff
-ruff check skills tests && ruff format --check skills tests
+ruff check .github skills tests && ruff format --check .github skills tests
 pytest -q
 git clone https://github.com/bitol-io/open-data-contract-standard.git odcs
 python skills/odcs-data-contracts/scripts/selftest.py odcs
@@ -196,8 +201,11 @@ python skills/odcs-data-contracts/scripts/selftest.py odcs
 
 `selftest.py` runs the validator over the ODCS project's own files: every contract in `docs/examples/` must
 pass, and every one in `src/script/negative-tests/` must fail with an explained error.
-[CI](.github/workflows/ci.yml) runs all of this against the standard's `main` and `dev` branches on every
-change and once a week, so a change to the standard that the skills don't cover shows up as a failure.
+[CI](.github/workflows/ci.yml) runs all of this on every change, against the ODCS commit the skills were last
+reviewed against ([`.github/odcs-reviewed`](.github/odcs-reviewed)), and once a week against the standard's
+`main` and `dev` branches. Another [weekly check](.github/workflows/odcs-changes.yml) compares that commit with
+`main` and opens an issue with the diff if the docs, changelog or schema changed. A person then decides what the
+skills need.
 
 For questions about ODCS itself, ask the [Bitol community](https://bitol.io).
 

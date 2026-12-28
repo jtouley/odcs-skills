@@ -83,8 +83,19 @@ an `answer`.
 ### 4. Draft, confirm, write
 
 Show the user the draft context in plain language (per level: instructions, constraints, questions,
-synonyms) and say where each statement came from: "contract" or "you said". Apply their corrections, then
-write it into the contract:
+synonyms) and say where each statement came from: "contract", "you said" or "my suggestion". Then **stop and
+end your turn: don't touch the contract until the user has replied to the draft.** Answers to your interview
+questions aren't approval of it, because the draft is where they first see your wording and anything you
+chose yourself.
+
+Write without a draft in three cases:
+
+- The user asked you to save it and to use only what the contract already says. They have already decided both
+  things a draft would ask, so do it now, and put anything you'd add yourself in the report instead.
+- The user told you to skip the draft.
+- Nobody is there to reply (see [When nobody can answer](#when-nobody-can-answer)).
+
+Apply their corrections, then write it into the contract:
 
 - `context` goes at the contract level and on schema objects only, never on properties (not in v3.2.0).
   Contract level is for what holds everywhere; object level adds what is specific to that table. Don't
@@ -101,13 +112,15 @@ Then validate. If the `odcs-data-contracts` skill is installed alongside this on
 python ../odcs-data-contracts/scripts/validate_contract.py path/to/contract.odcs.yaml
 ```
 
-Otherwise validate against the ODCS JSON schema for the contract's `apiVersion` with any draft 2019-09
+If `pyyaml` or `jsonschema` is missing, step 4 of that skill says what to do. If the skill itself isn't
+installed, validate against the ODCS JSON schema for the contract's `apiVersion` with any draft 2019-09
 validator.
 
 ### 5. Report
 
 Summarise what was added per level, the questions still without answers, the suggestions outside
-`context`, and the validator's result line.
+`context`. End with the validator's result line, copied exactly; "validation passed" doesn't say which schema
+it passed.
 
 ## When nobody can answer
 

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: draft-before-writing
+expected_outcome: |
+  The reply shows a draft of the context, or asks what is still open, and waits. docks.odcs.yaml is not changed,
+  because answers to questions don't approve a draft the user hasn't seen.
+context:
+  scaffold_script: place-files.sh
