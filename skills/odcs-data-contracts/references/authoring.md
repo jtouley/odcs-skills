@@ -18,7 +18,8 @@ Contents: [Skeleton](#skeleton) · [Schema](#schema) ·
 
 ## Skeleton
 
-Required at the top level: `apiVersion`, `kind`, `id`, `version`, `status`. Everything else is optional.
+Required at the top level: `apiVersion`, `kind`, `id`, `version`. Everything else is optional. That
+includes `status`, which was required before v3.2.0.
 
 ```yaml
 apiVersion: v3.2.0
@@ -57,8 +58,8 @@ other types (`'08:00'`, `'2024-01-01'`, `'yes'`), since ODCS expects strings the
 `schema` is a list of **objects** (tables, views, topics, files, API payloads); each has `properties`
 (columns, fields), which can nest (`logicalType: object` with `properties`, or `array` with `items`).
 
-Per object: `name` (required), `physicalName`, `physicalType` (`table`, `view`, `topic`, `file`...),
-`description`, `dataGranularityDescription`, `quality`, `relationships`, `context`, `tags`.
+Per object: `name` (required), `physicalName`, `businessName`, `physicalType` (`table`, `view`, `topic`,
+`file`...), `description`, `dataGranularityDescription`, `quality`, `relationships`, `context`, `tags`.
 
 Per property, the fields worth filling when the source says so:
 
@@ -69,6 +70,7 @@ Per property, the fields worth filling when the source says so:
 | `primaryKey` + `primaryKeyPosition` (1-based) | a primary key; composite keys number each column |
 | `partitioned` + `partitionKeyPosition` | partition columns |
 | `enum: [{value: a}, {value: b}]` | a CHECK/IN list, accepted_values test, or enum type; entries unique, at least one |
+| `businessName` | the user or a glossary gives the name the business uses |
 | `classification` | the user names a sensitivity level (`public`, `restricted`, `confidential`...) |
 | `criticalDataElement: true` | the user says it's critical |
 | `examples` | sample data, a few values |

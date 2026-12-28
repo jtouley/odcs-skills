@@ -17,7 +17,7 @@ error, or run the script, before renaming anything.
 
 | Message | Cause | Fix |
 | --- | --- | --- |
-| `'id' is a required property` (or `version`, `status`, `kind`, `apiVersion`) | a required top-level field is missing | add it; `id` is any stable string, `version` the contract's semver |
+| `'id' is a required property` (or `version`, `kind`, `apiVersion`, and before v3.2.0 `status`) | a required top-level field is missing | add it; `id` is any stable string, `version` the contract's semver |
 | `$.apiVersion: 'v4.0.0' is not one of [...]`, or without `--schema`, `$.apiVersion: no ODCS schema for apiVersion 'v4.0.0': ...` | unknown standard version (the script looks for a schema of that version first) | use a released one, normally `v3.2.0` |
 | `$.kind: ... is not one of ['DataContract']` | wrong kind (`DataModel`, `DataProduct`...) | `kind: DataContract`; data products are ODPS, a separate standard |
 | `` `foo` is not an ODCS field here `` | a key the standard doesn't define | move it to `customProperties` (`property`/`value`) |

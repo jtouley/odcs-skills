@@ -87,9 +87,9 @@ invented one, and a consumer who reads `latency: 1 d` will plan around it. There
 
 ## Choices that trip people up
 
-- `name` is the business-facing name; `physicalName` is the actual table/column name when it differs.
-  `physicalType` is the platform type verbatim (`VARCHAR(18)`, `timestamp with time zone`).
-- Every schema object and property needs `name`. `logicalType` is one of `string`, `date`, `timestamp`,
+- Every schema object and property needs `name`. `physicalName` is the actual table/column name when it
+  differs, and `businessName` is what the business calls it.
+- `physicalType` is the platform type verbatim (`VARCHAR(18)`, `timestamp with time zone`). `logicalType` is one of `string`, `date`, `timestamp`,
   `time`, `number`, `integer`, `object`, `array`, `boolean`, `map`, `vector`; anything else (e.g. `binary`,
   `decimal`, `json`) is invalid. Put the precise type in `physicalType`.
 - Add `id` to elements that something references (relationships, quality rules others point to). Ids can't
