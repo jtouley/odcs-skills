@@ -28,9 +28,12 @@ def run(schema: Path, files: list[Path]) -> list[dict]:
         capture_output=True,
         text=True,
     )
-    if out.returncode == 2:
+    if not out.stdout:
         sys.exit(out.stderr)
-    return json.loads(out.stdout)
+    report = json.loads(out.stdout)
+    if unchecked := [f"{r['file']}: {r['errors'][0]['message']}" for r in report if r["valid"] is None]:
+        sys.exit("\n".join(["not checked:", *unchecked]))
+    return report
 
 
 def main() -> int:

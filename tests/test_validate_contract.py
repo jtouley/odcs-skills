@@ -303,15 +303,42 @@ def test_a_contract_that_breaks_the_check_does_not_hide_the_others(tmp_path, bad
     assert (code, [r["valid"] for r in report]) == (2, [None, True])
 
 
-@pytest.mark.parametrize(("word", "quoted"), [("NO", "no"), ("on", "yes")])
-def test_an_unquoted_yes_or_no_is_not_turned_into_true_or_false(tmp_path, word, quoted):
+def entry_error(tmp_path, field):
     contract = example_in(tmp_path)
     contract.write_text(
         "apiVersion: v3.2.0\nkind: DataContract\nid: x\nversion: 1.0.0\nstatus: draft\n"
-        f"schema:\n- name: t\n  properties:\n  - name: answer\n    logicalType: string\n    enum: [{word}]\n"
+        f"schema:\n- name: t\n  properties:\n  - name: answer\n    logicalType: string\n    {field}\n"
     )
-    message = run("--schema", PACKAGED, contract, cwd=tmp_path)[1][0]["errors"][0]["message"]
-    assert message.endswith(f'quote it: `{{"value": "{quoted}"}}`')
+    return run("--schema", PACKAGED, contract, cwd=tmp_path)[1][0]["errors"][0]["message"]
+
+
+@pytest.mark.parametrize("word", ["NO", "on", "007", "1.0"])
+def test_a_value_yaml_has_converted_is_not_offered_as_the_fix(tmp_path, word):
+    message = entry_error(tmp_path, f"enum: [{word}]")
+    assert "`{value: ...}` with the entry as it stands in the file" in message
+
+
+def test_an_empty_entry_is_to_be_filled_in_or_removed(tmp_path):
+    message = entry_error(tmp_path, "synonyms: [~]")
+    assert message.endswith("fill it in or remove it") and "`{" not in message
+
+
+def test_a_chosen_schema_can_wrap_the_odcs_one(tmp_path):
+    wrapper = tmp_path / "strict.json"
+    wrapper.write_text(json.dumps({"allOf": [SCHEMA], "required": ["domain"]}))
+    status, report = run("--schema", wrapper, example_in(tmp_path), cwd=tmp_path)
+    assert (status, report[0]["valid"]) == (1, False)
+
+
+def test_the_self_test_says_which_file_could_not_be_checked(tmp_path):
+    for folder in ("schema", "docs/examples/a", "src/script/negative-tests"):
+        (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / "schema" / NAME).write_bytes(PACKAGED.read_bytes())
+    (tmp_path / "docs/examples/a/a.odcs.yaml").write_text(EXAMPLE.read_text())
+    (tmp_path / "src/script/negative-tests/broken.odcs.yaml").write_text("a: [")
+    command = [sys.executable, SCRIPT.with_name("selftest.py"), tmp_path]
+    out = subprocess.run(command, capture_output=True, text=True)
+    assert out.returncode == 1 and "broken.odcs.yaml: not valid YAML" in out.stderr
 
 
 def test_the_result_line_names_the_schema_without_its_folders(tmp_path, monkeypatch, capsys):

@@ -161,12 +161,13 @@ def save(path: Path, data: bytes) -> None:
         part.replace(path)
 
 
-def parse_schema(data: bytes) -> dict:
+def parse_schema(data: bytes, chosen: bool = False) -> dict:
     """The schema in `data`, or ValueError. Any JSON object is a JSON schema, and most allow everything, so an
-    error message from a server would make every contract valid. Look for what each ODCS schema has."""
+    error message from a server would make every contract valid. Look for what each ODCS schema has, unless the
+    user has `chosen` the schema: theirs can wrap the ODCS one to add rules."""
     schema = json.loads(data)
     try:
-        ours = {"apiVersion", "kind"} <= set(schema["properties"]) and "kind" in schema["required"]
+        ours = chosen or {"apiVersion", "kind"} <= set(schema["properties"]) and "kind" in schema["required"]
         jsonschema.validators.validator_for(schema).check_schema(schema)
     except (TypeError, KeyError, jsonschema.SchemaError):
         ours = False
@@ -285,13 +286,14 @@ def readable(e) -> str:
     where = list(e.absolute_path)
     if e.validator == "type" and len(where) > 1 and where[-2] in ENTRY_KEY and isinstance(where[-1], int):
         key, value = ENTRY_KEY[where[-2]], e.instance
-        if isinstance(value, bool):
+        if value is None:
+            return f"{e.message}: this `{where[-2]}` entry is empty, so fill it in or remove it"
+        if not isinstance(value, (str, dict, list)):  # YAML has converted it: what the file says is gone
             return (
-                f"{e.message}: each `{where[-2]}` entry is an object. YAML reads an unquoted yes, no, on or off "
-                f'as true or false, so if you meant the word, quote it: `{{"{key}": "{"yes" if value else "no"}"}}`'
+                f"{e.message}: each `{where[-2]}` entry is an object, so write `{{{key}: ...}}` with the entry as it "
+                "stands in the file. Quote a word or a code: YAML reads an unquoted on, off, yes or no as true or "
+                "false, and 007 as 7"
             )
-        if key == "synonym":
-            value = str(value)
         entry = json.dumps({key: value}, ensure_ascii=False, default=str)
         return f"{e.message}: each `{where[-2]}` entry is an object, so write `{entry}`"
     return e.message
@@ -418,13 +420,13 @@ def check(path: Path, entry: dict, schema_path: Path | None, ref: str, fetched: 
         raise CannotCheck(f"not valid YAML: {e}") from e
     version = entry["apiVersion"] = doc.get("apiVersion") if isinstance(doc, dict) else None
     wanted = version if isinstance(version, str) and re.fullmatch(r"v\d+\.\d+\.\d+", version) else "latest"
-    source = "from --schema"
+    source, chosen = "from --schema", bool(schema_path)
     if not schema_path and (schema_path := find_schema(wanted, [path.resolve().parent, Path.cwd()])):
         source = f"the project's {in_project(schema_path)}"
     if schema_path:
         try:
             data = Path(schema_path).read_bytes()
-            schema = parse_schema(data)
+            schema = parse_schema(data, chosen)
         except (OSError, ValueError) as e:
             raise CannotCheck(f"can't use the schema {schema_path}: {e}") from e
     else:
