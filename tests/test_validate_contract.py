@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parents[1] / "skills" / "odcs-data-contracts" / "scripts" / "validate_contract.py"
 spec = importlib.util.spec_from_file_location("validate_contract", SCRIPT)
 vc = importlib.util.module_from_spec(spec)
@@ -16,8 +18,12 @@ spec.loader.exec_module(vc)
 SCHEMA = {
     "$schema": "https://json-schema.org/draft/2019-09/schema",
     "type": "object",
-    "properties": {"apiVersion": {"enum": ["v3.2.0"]}, "id": {"type": "string"}},
-    "required": ["apiVersion", "id"],
+    "properties": {
+        "apiVersion": {"enum": ["v3.2.0"]},
+        "kind": {"const": "DataContract"},
+        "id": {"type": "string"},
+    },
+    "required": ["apiVersion", "kind", "id"],
     "unevaluatedProperties": False,
 }
 NAME = "odcs-json-schema-v3.2.0.json"
@@ -66,8 +72,8 @@ def test_a_vendored_schema_in_the_repository_is_found_and_a_neighbours_is_not(tm
 def test_reports_the_cause_and_the_exit_status(tmp_path):
     (tmp_path / NAME).write_text(json.dumps(SCHEMA))
     good, bad = tmp_path / "good.odcs.yaml", tmp_path / "bad.odcs.yaml"
-    good.write_text("apiVersion: v3.2.0\nid: a\n")
-    bad.write_text("apiVersion: v3.2.0\nid: a\ncolumns: []\n")
+    good.write_text("apiVersion: v3.2.0\nkind: DataContract\nid: a\n")
+    bad.write_text("apiVersion: v3.2.0\nkind: DataContract\nid: a\ncolumns: []\n")
     assert run(good, cwd=tmp_path)[0] == 0
     status, report = run(good, bad, cwd=tmp_path)
     assert status == 1
@@ -113,16 +119,16 @@ def test_offline_with_an_unwritable_cache_it_uses_the_packaged_schema(tmp_path):
 def test_a_download_is_used_when_the_cache_cannot_be_written(tmp_path, monkeypatch):
     (tmp_path / "file").write_text("")
     monkeypatch.setattr(vc, "CACHE", tmp_path / "file" / "cache")
-    monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"{}"))
+    monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(PACKAGED.read_bytes()))
     source, data = vc.fetch_schema("v3.2.0", "main")
-    assert (str(source).startswith("https://"), data) == (True, b"{}")
+    assert (str(source).startswith("https://"), data) == (True, PACKAGED.read_bytes())
 
 
 def test_a_download_is_cached_and_used_again(tmp_path, monkeypatch):
     monkeypatch.setattr(vc, "CACHE", tmp_path)
-    monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"{}"))
+    monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(PACKAGED.read_bytes()))
     vc.fetch_schema("v3.2.0", "main")
-    assert vc.fetch_schema("v3.2.0", "main") == (tmp_path / "main" / NAME, b"{}")
+    assert vc.fetch_schema("v3.2.0", "main") == (tmp_path / "main" / NAME, PACKAGED.read_bytes())
     assert [p.name for p in (tmp_path / "main").iterdir()] == [NAME]
 
 
@@ -141,7 +147,13 @@ def test_the_packaged_schema_is_not_taken_for_the_projects_own(tmp_path):
 
 
 def test_an_unexpected_error_does_not_say_the_contract_is_invalid(tmp_path):
-    assert run("--schema", tmp_path / "nope.json", example_in(tmp_path), cwd=tmp_path) == (2, None)
+    code = (
+        "import json, runpy, sys; json.dumps = None; sys.argv.pop(0); "
+        "runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+    command = [sys.executable, "-c", code, SCRIPT, "--json", "--schema", PACKAGED, EXAMPLE]
+    out = subprocess.run([str(c) for c in command], capture_output=True, text=True)
+    assert (out.returncode, "Traceback" in out.stderr) == (2, True)
 
 
 def test_a_bare_enum_or_synonym_is_told_how_to_be_written(tmp_path):
@@ -173,8 +185,8 @@ def test_offline_a_missing_or_mistyped_version_is_explained(tmp_path):
 def test_a_contract_that_cannot_be_checked_does_not_hide_the_others(tmp_path):
     (tmp_path / NAME).write_text(json.dumps(SCHEMA))
     (tmp_path / "bad.odcs.yaml").write_text("apiVersion: v3.2.0\n")
-    (tmp_path / "good.odcs.yaml").write_text("apiVersion: v3.2.0\nid: a\n")
-    (tmp_path / "old.odcs.yaml").write_text("apiVersion: v3.1.0\nid: a\n")
+    (tmp_path / "good.odcs.yaml").write_text("apiVersion: v3.2.0\nkind: DataContract\nid: a\n")
+    (tmp_path / "old.odcs.yaml").write_text("apiVersion: v3.1.0\nkind: DataContract\nid: a\n")
     (tmp_path / "broken.odcs.yaml").write_text("a: [\n")
     files = ["nope.odcs.yaml", "broken.odcs.yaml", "old.odcs.yaml", "bad.odcs.yaml", "good.odcs.yaml"]
     status, report = run(*files, cwd=tmp_path, env=offline(tmp_path / "cache"))
@@ -200,11 +212,72 @@ def test_each_version_is_fetched_once(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().err.count("using the copy packaged") == 1
 
 
-def test_a_page_that_is_not_a_schema_is_not_cached(tmp_path, monkeypatch):
+NOT_SCHEMAS = [
+    b"<html>Sign in</html>",
+    b'{"message": "Service unavailable"}',
+    b'{"properties": {"message": {"type": "string"}}, "required": ["message"]}',
+    b"[]",
+    b"\xff",
+]
+
+
+@pytest.mark.parametrize("page", NOT_SCHEMAS)
+def test_a_page_that_is_not_a_schema_is_not_used_or_cached(tmp_path, monkeypatch, page):
     monkeypatch.setattr(vc, "CACHE", tmp_path)
-    monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"<html>Sign in</html>"))
+    monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(page))
     assert vc.fetch_schema("v3.2.0", "main")[0] == PACKAGED
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("page", NOT_SCHEMAS)
+def test_a_bad_file_in_the_cache_is_replaced(tmp_path, monkeypatch, page):
+    cached = tmp_path / "main" / NAME
+    cached.parent.mkdir()
+    cached.write_bytes(page)
+    monkeypatch.setattr(vc, "CACHE", tmp_path)
+    monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(PACKAGED.read_bytes()))
+    assert str(vc.fetch_schema("v3.2.0", "main")[0]).startswith("https://")
+    assert cached.read_bytes() == PACKAGED.read_bytes()
+
+
+@pytest.mark.parametrize("page", NOT_SCHEMAS)
+def test_a_bad_schema_in_the_project_does_not_hide_the_other_results(tmp_path, page):
+    (tmp_path / NAME).write_bytes(page)
+    (tmp_path / NAME.replace("v3.2.0", "v3.1.0")).write_text(json.dumps(SCHEMA).replace("v3.2.0", "v3.1.0"))
+    (tmp_path / "new.odcs.yaml").write_text("apiVersion: v3.2.0\nkind: DataContract\nid: a\n")
+    (tmp_path / "old.odcs.yaml").write_text("apiVersion: v3.1.0\nkind: DataContract\nid: a\n")
+    status, report = run("new.odcs.yaml", "old.odcs.yaml", cwd=tmp_path)
+    assert (status, [r["valid"] for r in report]) == (2, [None, True])
+    assert NAME in report[0]["errors"][0]["message"]
+
+
+def not_found_except(*found):
+    def urlopen(url, timeout):
+        if url.endswith(found):
+            return io.BytesIO(b"# ODCS")
+        raise vc.urllib.error.HTTPError(url, 404, "Not Found", None, None)
+
+    return urlopen
+
+
+def test_a_version_the_standard_never_had_is_invalid(tmp_path, monkeypatch):
+    monkeypatch.setattr(vc, "CACHE", tmp_path)
+    monkeypatch.setattr(vc.urllib.request, "urlopen", not_found_except("/dev/README.md"))
+    with pytest.raises(vc.NoSchemaForVersion):
+        vc.fetch_schema("v9.9.9", "dev")
+
+
+def test_a_ref_that_does_not_exist_says_nothing_about_the_contract(tmp_path, monkeypatch):
+    monkeypatch.setattr(vc, "CACHE", tmp_path)
+    monkeypatch.setattr(vc.urllib.request, "urlopen", not_found_except("/main/README.md"))
+    with pytest.raises(vc.CannotCheck, match="ref 'mian'"):
+        vc.fetch_schema("v3.2.0", "mian")
+
+
+def test_a_proxy_that_answers_404_to_everything_is_a_failed_download(tmp_path, monkeypatch):
+    monkeypatch.setattr(vc, "CACHE", tmp_path)
+    monkeypatch.setattr(vc.urllib.request, "urlopen", not_found_except("nothing"))
+    assert vc.fetch_schema("v3.2.0", "main")[0] == PACKAGED
 
 
 def test_without_its_libraries_it_does_not_say_the_contract_is_invalid(tmp_path):

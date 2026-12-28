@@ -166,7 +166,7 @@ python skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sa
   and says so. It prints where the schema came from and its SHA-256, because the published schema for a version
   sometimes changes.
 - **Exit status.** 0 when every contract is valid (warnings allowed), 1 when any is invalid, 2 when any
-  couldn't be checked (it is missing or isn't YAML, or there is no schema for it) or the script couldn't run.
+  couldn't be checked (it is missing or isn't YAML, or no usable schema was found) or the script couldn't run.
   Contracts that can be checked are still reported.
 - **Warnings.** Deprecated fields such as top-level `dataProduct` and `quality[].rule`.
 

@@ -25,11 +25,11 @@ not allowed ('name', ... were unexpected)" on the parent, which names the wrong 
 script walks the nested errors, keeps the most specific ones, and re-checks each "unexpected"
 key against the schema's own definitions of that key to say what is actually wrong with it.
 
-A contract whose `apiVersion` has no schema (a 404 on the download) is reported as invalid. One that can't
-be checked is reported as NOT CHECKED (`"valid": null` in --json). The other contracts are still checked.
+A contract whose `apiVersion` has no schema (a 404 on the download, at a ref that exists) is reported as
+invalid. One that can't be checked is reported as NOT CHECKED (`"valid": null` in --json). The other contracts are still checked.
 
 Exit status: 0 when every contract is valid (warnings allowed), 1 when any is invalid,
-2 when any couldn't be checked (file missing, unparseable YAML, no schema) or the script couldn't run.
+2 when any couldn't be checked (file missing, unparseable YAML, no usable schema, no such --ref) or the script couldn't run.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ except ImportError:  # pragma: no cover
     print("error: needs PyYAML and jsonschema>=4.18: pip install pyyaml jsonschema", file=sys.stderr)
     sys.exit(2)
 
-RAW = "https://raw.githubusercontent.com/bitol-io/open-data-contract-standard/{ref}/schema/odcs-json-schema-{version}.json"
+RAW = "https://raw.githubusercontent.com/bitol-io/open-data-contract-standard/{ref}/{file}"
 # Stays a relative "~/.cache" when there is no home folder; save() leaves that alone.
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")) / "odcs-schemas"
 # Named so that the search for a project's own schema doesn't take it for one.
@@ -161,33 +161,62 @@ def save(path: Path, data: bytes) -> None:
         part.replace(path)
 
 
+def parse_schema(data: bytes) -> dict:
+    """The schema in `data`, or ValueError. Any JSON object is a JSON schema, and most allow everything, so an
+    error message from a server would make every contract valid. Look for what each ODCS schema has."""
+    schema = json.loads(data)
+    try:
+        ours = {"apiVersion", "kind"} <= set(schema["properties"]) and "kind" in schema["required"]
+        jsonschema.validators.validator_for(schema).check_schema(schema)
+    except (TypeError, KeyError, jsonschema.SchemaError):
+        ours = False
+    if not ours:
+        raise ValueError("it isn't an ODCS schema")
+    return schema
+
+
+def download(ref: str, file: str) -> bytes:
+    with urllib.request.urlopen(RAW.format(ref=ref, file=file), timeout=10) as r:
+        return r.read()
+
+
 def fetch_schema(version: str, ref: str) -> tuple[Path | str, bytes]:
     """The published schema and where it came from: the cache, a download, or the packaged copy."""
     name = f"odcs-json-schema-{version}.json"
     cached = CACHE / ref / name
-    with contextlib.suppress(OSError):
-        return cached, cached.read_bytes()
-    url = RAW.format(ref=ref, version=version)
+    with contextlib.suppress(OSError, ValueError):  # a bad cached file is replaced by the download
+        data = cached.read_bytes()
+        parse_schema(data)
+        return cached, data
+    url = RAW.format(ref=ref, file=f"schema/{name}")
     try:
-        with urllib.request.urlopen(url, timeout=10) as r:
-            data = r.read()
-        json.loads(data)  # a network's sign-in page isn't a schema: treat it as a failed download
+        data = download(ref, f"schema/{name}")
+        parse_schema(data)
     except Exception as e:  # noqa: BLE001
+        why = str(e)
         if isinstance(e, urllib.error.HTTPError) and e.code == 404:
-            raise NoSchemaForVersion(
-                f"no ODCS schema for apiVersion '{version}': no local {name}, and none at ref '{ref}' "
-                f"of the ODCS repository. Use a released version, or pass --schema PATH."
-            ) from e
+            # Is it the version that's missing, or the ref (or a proxy that answers 404 to everything)?
+            try:
+                download(ref, "README.md")
+            except Exception:  # noqa: BLE001
+                why = f"{e}, and ref '{ref}' of the ODCS repository couldn't be found either"
+            else:
+                raise NoSchemaForVersion(
+                    f"no ODCS schema for apiVersion '{version}': no local {name}, and none at ref '{ref}' "
+                    f"of the ODCS repository. Use a released version, or pass --schema PATH."
+                ) from e
         # A missing or malformed apiVersion asks for "latest"; any packaged schema can say what's wrong with it.
         packaged = (
             max(PACKAGED.glob("packaged-*.json")) if version == "latest" else PACKAGED / f"packaged-{name}"
         )
         if ref != "main" or not packaged.exists():
             raise CannotCheck(
-                f"no local {name} and could not download {url}: {e}. Pass --schema PATH to a copy of the schema."
+                f"no local {name} and could not download {url}: {why}. "
+                f"Pass --schema PATH to a copy of the schema."
             ) from e
         print(
-            f"note: could not download {name} ({e}); using the copy packaged with the skill", file=sys.stderr
+            f"note: could not download {name} ({why}); using the copy packaged with the skill",
+            file=sys.stderr,
         )
         return packaged, packaged.read_bytes()
     save(cached, data)
@@ -384,7 +413,11 @@ def check(path: Path, entry: dict, schema_path: Path | None, ref: str, fetched: 
     wanted = version if isinstance(version, str) and re.fullmatch(r"v\d+\.\d+\.\d+", version) else "latest"
     schema_path = schema_path or find_schema(wanted, [path.resolve().parent, Path.cwd()])
     if schema_path:
-        data = Path(schema_path).read_bytes()
+        try:
+            data = Path(schema_path).read_bytes()
+            schema = parse_schema(data)
+        except (OSError, ValueError) as e:
+            raise CannotCheck(f"can't use the schema {schema_path}: {e}") from e
     else:
         if wanted not in fetched:
             try:
@@ -394,7 +427,7 @@ def check(path: Path, entry: dict, schema_path: Path | None, ref: str, fetched: 
         if isinstance(fetched[wanted], Exception):
             raise fetched[wanted]
         schema_path, data = fetched[wanted]
-    schema = json.loads(data)
+        schema = parse_schema(data)
     validator = jsonschema.validators.validator_for(schema)(schema)
     errors = diagnose(doc, validator, key_definitions(schema))
     entry.update(
