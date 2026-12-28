@@ -41,4 +41,5 @@ jobs:
           cmp odcs/schema/odcs-json-schema-v3.2.0.json tests/odcs-json-schema-v3.2.0.json
           mkdir "$RUNNER_TEMP/docs" && cp odcs/docs/*.md "$RUNNER_TEMP/docs"
           diff -r "$RUNNER_TEMP/docs" skills/odcs-data-contracts/references/odcs-docs
+          grep -qF "$(cat .github/odcs-reviewed)" skills/odcs-data-contracts/references/SOURCE.md
           cmp odcs/docs/context.md skills/odcs-context/references/odcs-docs/context.md

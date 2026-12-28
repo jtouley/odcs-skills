@@ -24,8 +24,11 @@ def odcs(tmp_path):
 
     def commit(message="change", **files):
         for name, text in files.items():
-            path = tmp_path / {"doc": "docs/schema.md", "readme": "README.md"}[name]
-            path.parent.mkdir(exist_ok=True)
+            path = (
+                tmp_path
+                / {"doc": "docs/schema.md", "readme": "README.md", "example": "docs/examples/README.md"}[name]
+            )
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
         git("add", "-A")
         git("commit", "-qm", message)
@@ -41,8 +44,8 @@ def test_nothing_is_reported_when_main_has_not_moved(odcs):
 
 
 def test_a_change_the_skills_do_not_depend_on_is_not_reported(odcs):
-    reviewed = odcs(doc="status is required\n", readme="a\n")
-    odcs(readme="b\n")
+    reviewed = odcs(doc="status is required\n", readme="a\n", example="a\n")
+    odcs(readme="b\n", example="b\n")
     assert changes.report(odcs.path, reviewed) == ""
 
 

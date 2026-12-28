@@ -17,7 +17,8 @@ from pathlib import Path
 
 REVIEWED = Path(__file__).with_name("odcs-reviewed")
 SKILLS = Path(__file__).parents[1] / "skills"
-PATHS = ["docs/*.md", "docs/*.yaml", "CHANGELOG.md", "schema/odcs-json-schema-v3.2.0.json"]
+PAGES = ":(glob)docs/*.md"  # the pages the skills copy, and none from the folders below
+PATHS = [PAGES, ":(glob)docs/*.yaml", "CHANGELOG.md", "schema/odcs-json-schema-v3.2.0.json"]
 COMPARE = "https://github.com/bitol-io/open-data-contract-standard/compare/{}...{}"
 LIMIT = 50_000  # GitHub refuses an issue body over 65,536 characters
 
@@ -53,7 +54,7 @@ def report(repo: Path, reviewed: str) -> str:
     if len(diff) > LIMIT:
         diff = diff[:LIMIT].rsplit("\n", 1)[0]
         cut = f"The diff is too long for an issue, so only the start is here. {COMPARE.format(reviewed, head)}\n\n"
-    pages = [Path(p) for p in git("diff", "--name-only", reviewed, head, "--", "docs/*.md").splitlines()]
+    pages = [Path(p) for p in git("diff", "--name-only", reviewed, head, "--", PAGES).splitlines()]
     cited = "\n".join("\n".join([p.name, *(citing(p.name) or ["  (no guide points to it)"])]) for p in pages)
     commits = git("log", "--no-merges", "--format=%h %cs %s", f"{reviewed}..{head}", "--", *PATHS)
     return f"""\
