@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Validation errors and their fixes
 
-Each row is a failure the ODCS project keeps a negative test for (`src/script/negative-tests/` in an ODCS
+Most rows are failures the ODCS project keeps a negative test for (`src/script/negative-tests/` in an ODCS
 checkout), with the message `scripts/validate_contract.py` prints for it.
 
 If you run a plain JSON-schema validator (ajv, `check-jsonschema`, an IDE) instead, many of these show up as

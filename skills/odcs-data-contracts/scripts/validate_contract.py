@@ -16,6 +16,7 @@ The schema is the one matching each contract's `apiVersion`, found in this order
      cached under ~/.cache/odcs-schemas when that folder can be written;
   4. the copy packaged with this skill, when the download fails (an agent's sandbox often has no
      network) and no other --ref was asked for.
+Each version is fetched at most once per run, so all its contracts are checked against the same copy.
 The schema used is printed with its SHA-256, because the rolling vX.Y.Z files get silent fixes.
 
 Why not print jsonschema's errors as they are: ODCS uses draft 2019-09 with oneOf/anyOf and
@@ -24,11 +25,11 @@ not allowed ('name', ... were unexpected)" on the parent, which names the wrong 
 script walks the nested errors, keeps the most specific ones, and re-checks each "unexpected"
 key against the schema's own definitions of that key to say what is actually wrong with it.
 
-A contract whose `apiVersion` has no schema (a 404 on the download) is reported as invalid,
-and the other contracts are still checked.
+A contract whose `apiVersion` has no schema (a 404 on the download) is reported as invalid. One that can't
+be checked is reported as NOT CHECKED (`"valid": null` in --json). The other contracts are still checked.
 
 Exit status: 0 when every contract is valid (warnings allowed), 1 when any is invalid,
-2 when that couldn't be decided (file missing, unparseable YAML, no schema, an unexpected error).
+2 when any couldn't be checked (file missing, unparseable YAML, no schema) or the script couldn't run.
 """
 
 from __future__ import annotations
@@ -49,10 +50,12 @@ try:
     import jsonschema
     import yaml
 except ImportError:  # pragma: no cover
-    sys.exit("Needs PyYAML and jsonschema>=4.18: pip install pyyaml jsonschema")
+    print("error: needs PyYAML and jsonschema>=4.18: pip install pyyaml jsonschema", file=sys.stderr)
+    sys.exit(2)
 
 RAW = "https://raw.githubusercontent.com/bitol-io/open-data-contract-standard/{ref}/schema/odcs-json-schema-{version}.json"
-CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "odcs-schemas"
+# Stays a relative "~/.cache" when there is no home folder; save() leaves that alone.
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")) / "odcs-schemas"
 # Named so that the search for a project's own schema doesn't take it for one.
 PACKAGED = Path(__file__).resolve().parents[1] / "assets"
 
@@ -118,6 +121,10 @@ class NoSchemaForVersion(Exception):
     """The ODCS repository has no schema file for this apiVersion."""
 
 
+class CannotCheck(Exception):
+    """Nothing can be said about the contract: neither valid nor invalid."""
+
+
 def project_folders(start: Path) -> list[Path]:
     """`start` and the folders above it, up to the repository root; `start` alone outside one."""
     chain = [start, *start.parents]
@@ -125,15 +132,6 @@ def project_folders(start: Path) -> list[Path]:
         if (folder / ".git").exists():
             return chain[: i + 1]
     return [start]
-
-
-def download_failed(name: str, url: str, why: Exception) -> SystemExit:
-    print(
-        f"error: no local {name} and could not download {url}: {why}\n"
-        f"Pass --schema PATH to a copy of the schema.",
-        file=sys.stderr,
-    )
-    return SystemExit(2)
 
 
 def find_schema(version: str, starts: list[Path]) -> Path | None:
@@ -154,6 +152,8 @@ def find_schema(version: str, starts: list[Path]) -> Path | None:
 
 def save(path: Path, data: bytes) -> None:
     """Cache a download if possible. A sandbox's home folder is often read-only, and that's fine."""
+    if not path.is_absolute():
+        return
     part = path.with_name(f"{path.name}.{os.getpid()}")
     with contextlib.suppress(OSError):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -169,17 +169,23 @@ def fetch_schema(version: str, ref: str) -> tuple[Path | str, bytes]:
         return cached, cached.read_bytes()
     url = RAW.format(ref=ref, version=version)
     try:
-        with urllib.request.urlopen(url, timeout=30) as r:
+        with urllib.request.urlopen(url, timeout=10) as r:
             data = r.read()
+        json.loads(data)  # a network's sign-in page isn't a schema: treat it as a failed download
     except Exception as e:  # noqa: BLE001
         if isinstance(e, urllib.error.HTTPError) and e.code == 404:
             raise NoSchemaForVersion(
                 f"no ODCS schema for apiVersion '{version}': no local {name}, and none at ref '{ref}' "
                 f"of the ODCS repository. Use a released version, or pass --schema PATH."
             ) from e
-        packaged = PACKAGED / f"packaged-{name}"
+        # A missing or malformed apiVersion asks for "latest"; any packaged schema can say what's wrong with it.
+        packaged = (
+            max(PACKAGED.glob("packaged-*.json")) if version == "latest" else PACKAGED / f"packaged-{name}"
+        )
         if ref != "main" or not packaged.exists():
-            raise download_failed(name, url, e) from e
+            raise CannotCheck(
+                f"no local {name} and could not download {url}: {e}. Pass --schema PATH to a copy of the schema."
+            ) from e
         print(
             f"note: could not download {name} ({e}); using the copy packaged with the skill", file=sys.stderr
         )
@@ -242,7 +248,15 @@ def readable(e) -> str:
         )
     where = list(e.absolute_path)
     if e.validator == "type" and len(where) > 1 and where[-2] in ENTRY_KEY and isinstance(where[-1], int):
-        entry = json.dumps({ENTRY_KEY[where[-2]]: e.instance}, ensure_ascii=False, default=str)
+        key, value = ENTRY_KEY[where[-2]], e.instance
+        if isinstance(value, bool):
+            return (
+                f"{e.message}: each `{where[-2]}` entry is an object. YAML reads an unquoted yes, no, on or off "
+                f'as true or false, so if you meant the word, quote it: `{{"{key}": "no"}}`'
+            )
+        if key == "synonym":
+            value = str(value)
+        entry = json.dumps({key: value}, ensure_ascii=False, default=str)
         return f"{e.message}: each `{where[-2]}` entry is an object, so write `{entry}`"
     return e.message
 
@@ -356,6 +370,42 @@ def warnings(doc, path: Path) -> list[tuple[str, str]]:
     return found
 
 
+def check(path: Path, entry: dict, schema_path: Path | None, ref: str, fetched: dict) -> None:
+    """Fill in `entry` for one contract. `fetched` keeps each version's schema, or failure, for the run."""
+    try:
+        doc = load_yaml(path)
+    except FileNotFoundError as e:
+        raise CannotCheck("not found") from e
+    except (OSError, UnicodeDecodeError) as e:
+        raise CannotCheck(f"can't be read: {e}") from e
+    except yaml.YAMLError as e:
+        raise CannotCheck(f"not valid YAML: {e}") from e
+    version = entry["apiVersion"] = doc.get("apiVersion") if isinstance(doc, dict) else None
+    wanted = version if isinstance(version, str) and re.fullmatch(r"v\d+\.\d+\.\d+", version) else "latest"
+    schema_path = schema_path or find_schema(wanted, [path.resolve().parent, Path.cwd()])
+    if schema_path:
+        data = Path(schema_path).read_bytes()
+    else:
+        if wanted not in fetched:
+            try:
+                fetched[wanted] = fetch_schema(wanted, ref)
+            except (NoSchemaForVersion, CannotCheck) as e:
+                fetched[wanted] = e
+        if isinstance(fetched[wanted], Exception):
+            raise fetched[wanted]
+        schema_path, data = fetched[wanted]
+    schema = json.loads(data)
+    validator = jsonschema.validators.validator_for(schema)(schema)
+    errors = diagnose(doc, validator, key_definitions(schema))
+    entry.update(
+        schema=str(schema_path),
+        schemaSha256=hashlib.sha256(data).hexdigest()[:12],
+        valid=not errors,
+        errors=[{"path": p, "message": m} for p, m in errors],
+        warnings=[{"path": p, "message": m} for p, m in warnings(doc, path)],
+    )
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("contracts", nargs="+", type=Path)
@@ -366,61 +416,34 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     a = ap.parse_args(argv)
 
-    report, status = [], 0
+    report, fetched = [], {}
     for path in a.contracts:
-        if not path.exists():
-            print(f"error: {path} not found", file=sys.stderr)
-            return 2
+        entry = {
+            "file": str(path),
+            "apiVersion": None,
+            "schema": None,
+            "schemaSha256": None,
+            "valid": None,
+            "errors": [],
+            "warnings": [],
+        }
+        report.append(entry)
         try:
-            doc = load_yaml(path)
-        except yaml.YAMLError as e:
-            print(f"error: {path} is not valid YAML: {e}", file=sys.stderr)
-            return 2
-        version = doc.get("apiVersion") if isinstance(doc, dict) else None
-        try:
-            wanted = (
-                version if isinstance(version, str) and re.fullmatch(r"v\d+\.\d+\.\d+", version) else "latest"
-            )
-            schema_path = a.schema or find_schema(wanted, [path.resolve().parent, Path.cwd()])
-            if schema_path:
-                data = Path(schema_path).read_bytes()
-            else:
-                schema_path, data = fetch_schema(wanted, a.ref)
+            check(path, entry, a.schema, a.ref, fetched)
         except NoSchemaForVersion as e:
-            status = 1
-            report.append(
-                {
-                    "file": str(path),
-                    "apiVersion": version,
-                    "schema": None,
-                    "schemaSha256": None,
-                    "valid": False,
-                    "errors": [{"path": "$.apiVersion", "message": str(e)}],
-                    "warnings": [],
-                }
-            )
-            continue
-        schema = json.loads(data)
-        validator = jsonschema.validators.validator_for(schema)(schema)
-        errors = diagnose(doc, validator, key_definitions(schema))
-        warns = warnings(doc, path)
-        status = status or (1 if errors else 0)
-        report.append(
-            {
-                "file": str(path),
-                "apiVersion": version,
-                "schema": str(schema_path),
-                "schemaSha256": hashlib.sha256(data).hexdigest()[:12],
-                "valid": not errors,
-                "errors": [{"path": p, "message": m} for p, m in errors],
-                "warnings": [{"path": p, "message": m} for p, m in warns],
-            }
-        )
+            entry.update(valid=False, errors=[{"path": "$.apiVersion", "message": str(e)}])
+        except CannotCheck as e:
+            entry["errors"] = [{"path": "file", "message": str(e)}]
+    outcomes = [r["valid"] for r in report]
+    status = 2 if None in outcomes else 1 if False in outcomes else 0
 
     if a.json:
         print(json.dumps(report, indent=2))
         return status
     for r in report:
+        if r["valid"] is None:
+            print(f"{r['file']}: NOT CHECKED  {r['errors'][0]['message']}")
+            continue
         head = "VALID" if r["valid"] else f"INVALID ({len(r['errors'])} error{'s' * (len(r['errors']) != 1)})"
         used = f"schema {r['schema']} sha256:{r['schemaSha256']}" if r["schema"] else "no schema"
         print(f"{r['file']}: {head}  [apiVersion {r['apiVersion']}; {used}]")

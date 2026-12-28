@@ -36,8 +36,9 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    (look for existing `*.odcs.yaml` files or a vendored `odcs-json-schema-*.json`). When editing a
    contract, keep its version unless the user asks to upgrade.
 2. **Gather the source.** DDL, dbt models, sample rows, an existing contract, or the user's description.
-   Read it fully before writing; columns, keys, nullability and allowed values come from here. If all you
-   have is sample data, first read what it can't show: [From a sample file](references/authoring.md#from-a-sample-file).
+   Read it fully before writing; columns, keys, nullability and allowed values come from here. Before you
+   take any of those from sample data, read what it can't show:
+   [From a sample file](references/authoring.md#from-a-sample-file).
 3. **Write or edit the contract.** Follow [references/authoring.md](references/authoring.md): the skeleton,
    type mapping, and the shapes for quality rules, relationships, SLAs and servers. The `context` block
    (guidance for AI agents and BI tools) needs facts only the data's owners have; hand that part to the
@@ -46,16 +47,20 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    ```bash
    python scripts/validate_contract.py path/to/contract.odcs.yaml   # path relative to this skill's folder
    ```
-   It picks the schema matching `apiVersion` (a local copy if one is in the project, else a download, cached),
-   reports the root cause of each error rather than jsonschema's often misleading top-level message, and
-   warns about deprecated fields. Look up unfamiliar errors in [references/errors.md](references/errors.md).
-   Needs `pyyaml` and `jsonschema`. If they're missing and can't be installed, put
-   `uv run --with pyyaml --with "jsonschema>=4.18"` in place of `python`. Don't start with `uv`: it writes to
-   a cache in the home folder, which many agent sandboxes block. If neither works, say the contract is
-   unvalidated.
+   It picks the schema matching `apiVersion`: a copy in the project, else a download, else (for v3.2.0) the
+   copy packaged with this skill. If it notes that a download failed and it used the packaged copy, the result
+   still counts; there's nothing to work around. It reports the root cause of each error rather than
+   jsonschema's often misleading top-level message, and warns about deprecated fields. Look up unfamiliar
+   errors in [references/errors.md](references/errors.md). Exit status 1 means a contract is invalid; 2 means one
+   couldn't be checked, so report it as unvalidated and say why.
+
+   Needs `pyyaml` and `jsonschema`. If there is no `python`, use `python3`. If the libraries are missing and
+   can't be installed, put `uv run --no-project --with pyyaml --with "jsonschema>=4.18"` in place of `python`;
+   without `--no-project`, uv would also set up the user's own project. Don't start with `uv`: it writes to a
+   cache in the home folder, which many agent sandboxes block. If neither works, the contract is unvalidated.
 5. **Report.** Say what the contract covers, what you inferred and from what (name each `enum`, limit,
-   `required` or key that no one stated), and what is left as a `TODO` for the user to decide. End with the
-   validator's result line, copied exactly:
+   `required` or key that rests on indirect evidence, such as code or a test, and say what the evidence is),
+   and what is left as a `TODO` for the user to decide. End with the validator's result line, copied exactly:
    ```text
    orders.odcs.yaml: VALID  [apiVersion v3.2.0; schema .../odcs-json-schema-v3.2.0.json sha256:015669375144]
    ```
@@ -90,8 +95,9 @@ invented one, and a consumer who reads `latency: 1 d` will plan around it. There
 - Add `id` to elements that something references (relationships, quality rules others point to). Ids can't
   contain whitespace or `. # / \ @ ! % & ^`.
 - Use `enum` (v3.2.0) for a closed set of values; it's checked by the schema and tools read it. Each entry is
-  an object, and its meaning goes in the entry, not in a custom property: `enum: [{value: "-", label: No
-  reported cases}, {value: U, label: Unavailable}]`. A bare list such as `enum: ["-", U]` is invalid.
+  an object, and its meaning goes in the entry, not in a custom property:
+  `enum: [{value: A, label: Active}, {value: S, label: Suspended}]`. A bare list such as `enum: [A, S]` is
+  invalid.
 - Quality rules sit under the object or property they check: no `element` key. Library metrics
   (`nullValues`, `missingValues`, `invalidValues`, `duplicateValues`, `rowCount`) take numeric operators
   (`mustBe`, `mustBeLessThan`, `mustBeBetween: [a, b]` ...). Rules that live in another tool (dbt, Soda,

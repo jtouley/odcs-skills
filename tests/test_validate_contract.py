@@ -128,9 +128,9 @@ def test_a_download_is_cached_and_used_again(tmp_path, monkeypatch):
 
 def test_offline_the_packaged_schema_does_not_stand_in_for_another_ref_or_version(tmp_path):
     contract, env = example_in(tmp_path), offline(tmp_path / "cache")
-    assert run("--ref", "dev", contract, cwd=tmp_path, env=env) == (2, None)
+    assert run("--ref", "dev", contract, cwd=tmp_path, env=env)[0] == 2
     contract.write_text(contract.read_text().replace("apiVersion: v3.2.0", "apiVersion: v3.1.0"))
-    assert run(contract, cwd=tmp_path, env=env) == (2, None)
+    assert run(contract, cwd=tmp_path, env=env)[0] == 2
 
 
 def test_the_packaged_schema_is_not_taken_for_the_projects_own(tmp_path):
@@ -157,3 +157,73 @@ def test_a_bare_enum_or_synonym_is_told_how_to_be_written(tmp_path):
         """'paid' is not of type 'object': each `enum` entry is an object, so write `{"value": "paid"}`""",
         """'state' is not of type 'object': each `synonyms` entry is an object, so write `{"synonym": "state"}`""",
     ]
+
+
+def test_offline_a_missing_or_mistyped_version_is_explained(tmp_path):
+    contract, env = example_in(tmp_path), offline(tmp_path / "cache")
+    text = contract.read_text()
+    contract.write_text(text.replace("apiVersion: v3.2.0", "apiVersion: 3.2.0"))
+    status, report = run(contract, cwd=tmp_path, env=env)
+    assert (status, report[0]["errors"][0]["path"]) == (1, "$.apiVersion")
+    contract.write_text(text.replace("apiVersion: v3.2.0", ""))
+    status, report = run(contract, cwd=tmp_path, env=env)
+    assert (status, report[0]["errors"][0]["message"]) == (1, "'apiVersion' is a required property")
+
+
+def test_a_contract_that_cannot_be_checked_does_not_hide_the_others(tmp_path):
+    (tmp_path / NAME).write_text(json.dumps(SCHEMA))
+    (tmp_path / "bad.odcs.yaml").write_text("apiVersion: v3.2.0\n")
+    (tmp_path / "good.odcs.yaml").write_text("apiVersion: v3.2.0\nid: a\n")
+    (tmp_path / "old.odcs.yaml").write_text("apiVersion: v3.1.0\nid: a\n")
+    (tmp_path / "broken.odcs.yaml").write_text("a: [\n")
+    files = ["nope.odcs.yaml", "broken.odcs.yaml", "old.odcs.yaml", "bad.odcs.yaml", "good.odcs.yaml"]
+    status, report = run(*files, cwd=tmp_path, env=offline(tmp_path / "cache"))
+    assert status == 2
+    assert [r["valid"] for r in report] == [None, None, None, False, True]
+
+
+def test_each_version_is_fetched_once(tmp_path, monkeypatch, capsys):
+    calls = []
+
+    def unreachable(url, timeout):
+        calls.append(url)
+        raise OSError("no network")
+
+    monkeypatch.setattr(vc, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(vc.urllib.request, "urlopen", unreachable)
+    monkeypatch.chdir(tmp_path)
+    old = tmp_path / "old.odcs.yaml"
+    old.write_text("apiVersion: v3.1.0\n")
+    contract = str(example_in(tmp_path))
+    assert vc.main([contract, contract, str(old), str(old)]) == 2
+    assert len(calls) == 2
+    assert capsys.readouterr().err.count("using the copy packaged") == 1
+
+
+def test_a_page_that_is_not_a_schema_is_not_cached(tmp_path, monkeypatch):
+    monkeypatch.setattr(vc, "CACHE", tmp_path)
+    monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"<html>Sign in</html>"))
+    assert vc.fetch_schema("v3.2.0", "main")[0] == PACKAGED
+    assert not list(tmp_path.iterdir())
+
+
+def test_without_its_libraries_it_does_not_say_the_contract_is_invalid(tmp_path):
+    out = subprocess.run([sys.executable, "-S", str(SCRIPT), str(EXAMPLE)], capture_output=True, text=True)
+    assert (out.returncode, "pip install" in out.stderr) == (2, True)
+
+
+def test_a_relative_cache_folder_is_left_alone(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # "~/.cache" stays relative when there is no home folder
+    vc.save(Path("~/.cache/odcs-schemas/main") / NAME, b"{}")
+    assert not list(tmp_path.iterdir())
+
+
+def test_an_unquoted_no_is_not_turned_into_false(tmp_path):
+    contract = example_in(tmp_path)
+    contract.write_text(
+        "apiVersion: v3.2.0\nkind: DataContract\nid: x\nversion: 1.0.0\nstatus: draft\n"
+        "schema:\n- name: t\n  properties:\n  - name: country\n    logicalType: string\n    enum: [NO]\n"
+    )
+    message = run("--schema", PACKAGED, contract, cwd=tmp_path)[1][0]["errors"][0]["message"]
+    assert "quote it" in message
+    assert "false}" not in message

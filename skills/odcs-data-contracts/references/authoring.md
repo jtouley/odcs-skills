@@ -104,7 +104,7 @@ Maps and vectors (v3.2.0):
 ## From a sample file
 
 A CSV, a JSON payload or a few rows show what the data looked like once, not what the producer promises. A
-column with no blanks in 73 rows may still be blank next month.
+column with no blanks in 200 rows may still be blank next month.
 
 | The sample supports | It can't show, however clean it looks |
 | --- | --- |
@@ -114,11 +114,14 @@ column with no blanks in 73 rows may still be blank next month.
 
 Write what's in the right-hand column only when something else backs it: the user, documentation, code that
 enforces it, or an agreed contract for the same data. Otherwise leave it out and ask in your report, with what
-you saw: "`status` had only `placed`, `shipped` and `returned` in 73 rows. Is that the full list?"
+you saw: "`plan` had only `free` and `pro` in 200 rows. Is that the full list?"
 
 When you do write one, name it in your report with what backs it. "Follows the repository's conventions" hides
-the part the user needs to check: "`status` is an `enum` because `test_generate.py` expects a closed list, but
-its three values come only from the sample."
+the part the user needs to check: "`plan` is an `enum` because the import job rejects unknown plans, but its two
+values come only from the sample."
+
+A CSV has no column types to copy, so leave `physicalType` out unless the user or the project says how the data
+is stored.
 
 ## Type mapping
 

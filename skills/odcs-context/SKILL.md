@@ -86,7 +86,8 @@ Show the user the draft context in plain language (per level: instructions, cons
 synonyms) and say where each statement came from: "contract", "you said" or "my suggestion". Then **stop and
 end your turn: don't touch the contract until the user has replied to the draft.** Answers to your interview
 questions aren't approval of it, because the draft is where they first see your wording and anything you
-chose yourself. Skip this only if the user told you to write without showing them a draft.
+chose yourself. Skip this only if the user told you to write without showing them a draft, or if nobody is
+there to reply (see [When nobody can answer](#when-nobody-can-answer)).
 
 Apply their corrections, then write it into the contract:
 

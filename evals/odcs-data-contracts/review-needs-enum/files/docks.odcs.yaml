@@ -1,0 +1,43 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: bike-docks
+name: Bike docks
+version: 1.2.0
+status: active
+domain: mobility
+description:
+  purpose: The state of every bike dock, for the operations dashboard and the city's open data page.
+  usage: Read the latest snapshot_at for the current state of a dock.
+schema:
+  - name: dock_snapshots
+    physicalName: dock_snapshots
+    physicalType: table
+    description: One row per dock every five minutes.
+    dataGranularityDescription: One row per dock_id and snapshot_at.
+    properties:
+      - name: dock_id
+        logicalType: string
+        physicalType: VARCHAR(12)
+        description: Dock identifier, painted on the dock.
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+      - name: snapshot_at
+        logicalType: timestamp
+        physicalType: TIMESTAMP
+        description: When the state was read, in UTC.
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+      - name: dock_state
+        logicalType: string
+        physicalType: CHAR(2)
+        description: State of the dock. One of the codes listed here; the sensor sends no others.
+        required: true
+        customProperties:
+          - property: stateCodes
+            value: {OC: bike locked in, FR: empty and working, JM: latch jammed, NC: no contact with the sensor}
+      - name: battery_pct
+        logicalType: integer
+        physicalType: SMALLINT
+        description: Charge of the dock's battery. Empty when dock_state is NC.
