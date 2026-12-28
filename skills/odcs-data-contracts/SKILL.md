@@ -12,7 +12,7 @@ description: >-
   BI tools (the `context` block, synonyms, measures), use odcs-context instead.
 license: Apache-2.0
 compatibility: >-
-  Checks contracts with the Data Contract CLI (https://cli.datacontract.com), which needs Python 3.10+ and works
+  Checks contracts with the Data Contract CLI (https://cli.datacontract.com), which needs Python 3.10 to 3.14 and works
   offline once installed. Without it, the skill writes contracts and reports them as not checked.
 metadata:
   version: "0.1.0"
