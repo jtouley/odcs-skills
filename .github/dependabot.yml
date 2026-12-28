@@ -16,5 +16,8 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # datacontract-cli gets a pull request of its own: references/lint.md describes the pinned version, so its
+      # notes need checking again. A test fails until the two match.
       python:
         patterns: ["*"]
+        exclude-patterns: ["datacontract-cli"]

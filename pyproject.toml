@@ -9,6 +9,9 @@ dev = ["datacontract-cli==1.3.1", "jsonschema>=4.18", "pytest", "pyyaml", "ruff"
 
 [tool.uv]
 package = false
+# Give a bad release a week to be caught, as Dependabot's cooldown does. The CLI is pinned and updated by hand.
+exclude-newer = "7 days"
+exclude-newer-package = { datacontract-cli = false }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

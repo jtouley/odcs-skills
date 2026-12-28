@@ -27,6 +27,13 @@ def test_the_required_top_level_fields_are_the_schemas():
     assert set(re.findall(r"`(\w+)`", said)) == set(SCHEMA["required"])
 
 
+def test_the_lint_notes_are_for_the_pinned_cli():
+    pyproject, notes = SKILLS.parent / "pyproject.toml", SKILL / "references" / "lint.md"
+    pinned = re.search(r"datacontract-cli==([\d.]+\d)", pyproject.read_text()).group(1)
+    checked = re.search(r"against version ([\d.]+\d)", notes.read_text()).group(1)
+    assert checked == pinned
+
+
 @pytest.mark.parametrize("snippet", SNIPPETS)
 def test_the_yaml_in_the_guides_is_valid(snippet):
     part = yaml.safe_load(textwrap.dedent(snippet))
