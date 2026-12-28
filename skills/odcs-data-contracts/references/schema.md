@@ -147,6 +147,9 @@ Keep the source type verbatim in `physicalType`; choose `logicalType` by meaning
 | binary, bytea, blob | `string` with `logicalTypeOptions.format: binary` (there is no binary logicalType) |
 | json/variant with unknown shape | `object` (no properties) and say so in `description` |
 
+A JSON or Avro schema keeps `required` somewhere else. In JSON Schema it's a list of names on the object, and a type of
+`[string, "null"]` still allows nulls. In Avro, a union with `null` is optional and any other field is required.
+
 ## Relationships
 
 Docs: [references.md](odcs-docs/references.md)

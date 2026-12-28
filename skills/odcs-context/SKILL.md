@@ -43,6 +43,9 @@ a README). Write yourself a short list of what is already known per schema objec
 `*_id` columns described as references), limitations, SLAs. Every question you skip because the contract
 answers it is time saved for the user; confirm those facts in the draft instead of asking.
 
+`context`, `synonyms` and `semanticType` need `apiVersion: v3.2.0`. If the contract is on an older version, ask before
+upgrading it. If there's no contract yet, write one first, with the `odcs-data-contracts` skill if it's installed.
+
 Also find out the target: which tool or agent will read this (text-to-SQL, a chat assistant, a BI semantic
 layer), because that decides how much to say about SQL versus business meaning.
 
@@ -90,8 +93,8 @@ chose yourself.
 
 Write without a draft in three cases:
 
-- The user asked you to save it and to use only what the contract already says. They have already decided both
-  things a draft would ask, so do it now, and put anything you'd add yourself in the report instead.
+- The request already settles what a draft would ask: what goes in, because it limits you to what the contract
+  says, and that you may save it. Do it now, and put anything you'd add yourself in the report instead.
 - The user told you to skip the draft.
 - Nobody is there to reply (see [When nobody can answer](#when-nobody-can-answer)).
 

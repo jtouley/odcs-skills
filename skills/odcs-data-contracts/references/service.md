@@ -32,8 +32,9 @@ Docs: [infrastructure-servers.md](odcs-docs/infrastructure-servers.md), [variabl
 Each server needs `server` (an identifier) and `type`, plus the type's own required fields (e.g.
 `postgresql` needs `host`, `port`, `database`, `schema`; `snowflake` needs `account`, `database`,
 `schema`; `s3` needs `location`; `iceberg` needs `catalog` and `catalogUrl`; `bigquery` needs `project` and
-`dataset`). Look the type up in the docs page above, and the validator will name any
-missing field. Use variables for anything environment-specific:
+`dataset`). For another type, read its section of the docs page, for example
+`grep -n -i -A14 '^### kafka' references/odcs-docs/infrastructure-servers.md` from this skill's folder. The validator
+names any missing field. Use variables for anything environment-specific:
 
 ```yaml
 servers:
@@ -48,6 +49,15 @@ servers:
 
 Variables are allowed in string fields. `port` accepts an integer or a string, so `port: ${DB_PORT}` is
 fine; integer-only fields such as `primaryKeyPosition` or `partitionKeyPosition` can't hold `${...}`.
+
+For four types the docs and the JSON schema disagree about what is required:
+
+| Type | Docs | JSON schema | What to do |
+| --- | --- | --- | --- |
+| `postgresql` | `port` and `schema` are optional | requires both | give both; the docs' default port is 5432 |
+| `mysql` | `port` is optional | requires it | give it; the docs' default is 3306 |
+| `snowflake` | `host`, `port` and `warehouse` are required | optional | give them, or a `TODO` |
+| `kinesis` | `stream` is required | rejects it | tell the user; in `customProperties` it validates, but tools won't look there |
 
 ## Price
 

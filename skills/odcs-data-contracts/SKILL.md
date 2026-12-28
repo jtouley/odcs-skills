@@ -35,7 +35,8 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
 
 1. **Find the version.** New contracts use `apiVersion: v3.2.0` unless the project already pins another
    (look for existing `*.odcs.yaml` files or a vendored `odcs-json-schema-*.json`). When editing a
-   contract, keep its version unless the user asks to upgrade.
+   contract, keep its version unless the user asks to upgrade. Below v3.2.0, some fields in these guides don't
+   exist yet: see [Only in v3.2.0](references/upgrading.md#only-in-v320).
 2. **Gather the source.** DDL, dbt models, sample rows, an existing contract, or the user's description.
    Read it fully before writing; columns, keys, nullability and allowed values come from here. Before you
    take any of those from sample data, read what it can't show:
@@ -50,11 +51,12 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    | an older ODCS version | [references/upgrading.md](references/upgrading.md) |
 
    For a field the guides don't cover, search the standard's own docs, copied unchanged into
-   `references/odcs-docs/`: `grep -n "transformDescription" references/odcs-docs/*.md`. Read the rows and example you
-   need, not whole pages.
+   `references/odcs-docs/`: `grep -n "transformDescription" references/odcs-docs/*.md`. Read the rows and
+   example you need, not whole pages. Paths here are relative to this skill's folder.
 
    The `context` block (guidance for AI agents and BI tools) needs facts only the data's owners have; hand that
    part to the odcs-context skill, which interviews the user, rather than writing it from the schema alone.
+   If that skill isn't installed, read `references/odcs-docs/context.md` and ask the user yourself.
 4. **Validate, then fix until valid.**
    ```bash
    python scripts/validate_contract.py path/to/contract.odcs.yaml   # path relative to this skill's folder

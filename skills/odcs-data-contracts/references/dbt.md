@@ -37,6 +37,7 @@ schema validity. A minimal version:
 import json, yaml, jsonschema
 from pathlib import Path
 
+# Quote dates in the contract: safe_load turns unquoted ones into date objects, which the schema rejects.
 contract = yaml.safe_load(Path("contracts/orders.odcs.yaml").read_text())
 models = {m["name"]: m for m in yaml.safe_load(Path("dbt/models/schema.yml").read_text())["models"]}
 schema = json.loads(Path("contracts/schemas/odcs-json-schema-v3.2.0.json").read_text())
