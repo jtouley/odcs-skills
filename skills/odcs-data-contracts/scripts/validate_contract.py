@@ -180,14 +180,21 @@ def download(ref: str, file: str) -> bytes:
         return r.read()
 
 
-def fetch_schema(version: str, ref: str) -> tuple[Path | str, bytes]:
-    """The published schema and where it came from: the cache, a download, or the packaged copy."""
+def in_project(schema: Path) -> str:
+    """The schema's path from the repository root, so that the result line shows no user name."""
+    root = project_folders(schema.parent)[-1]
+    return schema.relative_to(root).as_posix()
+
+
+def fetch_schema(version: str, ref: str) -> tuple[Path | str, bytes, str]:
+    """The published schema, and where it came from: the cache, a download, or the packaged copy."""
     name = f"odcs-json-schema-{version}.json"
     cached = CACHE / ref / name
     with contextlib.suppress(OSError, ValueError):  # a bad cached file is replaced by the download
-        data = cached.read_bytes()
-        parse_schema(data)
-        return cached, data
+        if CACHE.is_absolute():  # a relative one would be read from whatever folder this runs in
+            data = cached.read_bytes()
+            parse_schema(data)
+            return cached, data, f"cached from ref {ref}"
     url = RAW.format(ref=ref, file=f"schema/{name}")
     try:
         data = download(ref, f"schema/{name}")
@@ -218,9 +225,9 @@ def fetch_schema(version: str, ref: str) -> tuple[Path | str, bytes]:
             f"note: could not download {name} ({why}); using the copy packaged with the skill",
             file=sys.stderr,
         )
-        return packaged, packaged.read_bytes()
+        return packaged, packaged.read_bytes(), "packaged with the skill"
     save(cached, data)
-    return url, data
+    return url, data, f"downloaded from ref {ref}"
 
 
 def leaves(err):
@@ -411,7 +418,9 @@ def check(path: Path, entry: dict, schema_path: Path | None, ref: str, fetched: 
         raise CannotCheck(f"not valid YAML: {e}") from e
     version = entry["apiVersion"] = doc.get("apiVersion") if isinstance(doc, dict) else None
     wanted = version if isinstance(version, str) and re.fullmatch(r"v\d+\.\d+\.\d+", version) else "latest"
-    schema_path = schema_path or find_schema(wanted, [path.resolve().parent, Path.cwd()])
+    source = "from --schema"
+    if not schema_path and (schema_path := find_schema(wanted, [path.resolve().parent, Path.cwd()])):
+        source = f"the project's {in_project(schema_path)}"
     if schema_path:
         try:
             data = Path(schema_path).read_bytes()
@@ -426,12 +435,13 @@ def check(path: Path, entry: dict, schema_path: Path | None, ref: str, fetched: 
                 fetched[wanted] = e
         if isinstance(fetched[wanted], Exception):
             raise fetched[wanted]
-        schema_path, data = fetched[wanted]
+        schema_path, data, source = fetched[wanted]
         schema = parse_schema(data)
     validator = jsonschema.validators.validator_for(schema)(schema)
     errors = diagnose(doc, validator, key_definitions(schema))
     entry.update(
         schema=str(schema_path),
+        schemaSource=source,
         schemaSha256=hashlib.sha256(data).hexdigest()[:12],
         valid=not errors,
         errors=[{"path": p, "message": m} for p, m in errors],
@@ -455,6 +465,7 @@ def main(argv=None) -> int:
             "file": str(path),
             "apiVersion": None,
             "schema": None,
+            "schemaSource": None,
             "schemaSha256": None,
             "valid": None,
             "errors": [],
@@ -467,6 +478,8 @@ def main(argv=None) -> int:
             entry.update(valid=False, errors=[{"path": "$.apiVersion", "message": str(e)}])
         except CannotCheck as e:
             entry["errors"] = [{"path": "file", "message": str(e)}]
+        except Exception as e:  # noqa: BLE001  # e.g. a YAML anchor that contains itself; still report the others
+            entry.update(valid=None, errors=[{"path": "file", "message": f"{type(e).__name__}: {e}"}])
     outcomes = [r["valid"] for r in report]
     status = 2 if None in outcomes else 1 if False in outcomes else 0
 
@@ -478,8 +491,12 @@ def main(argv=None) -> int:
             print(f"{r['file']}: NOT CHECKED  {r['errors'][0]['message']}")
             continue
         head = "VALID" if r["valid"] else f"INVALID ({len(r['errors'])} error{'s' * (len(r['errors']) != 1)})"
-        # Only the file name: the full path, in --json, can include a user name, and this line gets pasted around.
-        used = f"schema {Path(r['schema']).name} sha256:{r['schemaSha256']}" if r["schema"] else "no schema"
+        # The full path is only in --json: it can include a user name, and this line gets pasted around.
+        used = (
+            f"schema {Path(r['schema']).name} ({r['schemaSource']}) sha256:{r['schemaSha256']}"
+            if r["schema"]
+            else "no schema"
+        )
         print(f"{r['file']}: {head}  [apiVersion {r['apiVersion']}; {used}]")
         for e in r["errors"]:
             print(f"  ERROR   {e['path']}: {e['message']}")

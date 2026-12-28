@@ -45,7 +45,7 @@ an agent with the skills installed wrote this, and left the owners and SLAs out:
 ```
 
 ```text
-sales.odcs.yaml: VALID  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json sha256:015669375144]
+sales.odcs.yaml: VALID  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json (cached from ref main) sha256:015669375144]
 ```
 
 That is an excerpt of one unedited run. The whole input and output are in
@@ -110,7 +110,7 @@ $.schema[0].properties[0].quality[0]: Unevaluated properties are not allowed ('e
 This validator says what each should be:
 
 ```text
-examples/broken.odcs.yaml: INVALID (3 errors)  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json sha256:015669375144]
+examples/broken.odcs.yaml: INVALID (3 errors)  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json (cached from ref main) sha256:015669375144]
   ERROR   $.schema[0].properties[0].logicalType: 'decimal' is not one of ['string', 'date', 'timestamp', 'time', 'number', 'integer', 'object', 'array', 'boolean', 'map', 'vector']
   ERROR   $.schema[0].properties[0].nullable: `nullable` is not an ODCS field here: use `required: true` for non-null; the default is nullable.
   ERROR   $.schema[0].properties[0].quality[0].element: `element` is not allowed here: quality rules attach to the schema object or property they sit under; there is no `element` key (SLA entries are the exception).

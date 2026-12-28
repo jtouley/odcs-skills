@@ -120,7 +120,7 @@ def test_a_download_is_used_when_the_cache_cannot_be_written(tmp_path, monkeypat
     (tmp_path / "file").write_text("")
     monkeypatch.setattr(vc, "CACHE", tmp_path / "file" / "cache")
     monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(PACKAGED.read_bytes()))
-    source, data = vc.fetch_schema("v3.2.0", "main")
+    source, data, _ = vc.fetch_schema("v3.2.0", "main")
     assert (str(source).startswith("https://"), data) == (True, PACKAGED.read_bytes())
 
 
@@ -128,7 +128,7 @@ def test_a_download_is_cached_and_used_again(tmp_path, monkeypatch):
     monkeypatch.setattr(vc, "CACHE", tmp_path)
     monkeypatch.setattr(vc.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(PACKAGED.read_bytes()))
     vc.fetch_schema("v3.2.0", "main")
-    assert vc.fetch_schema("v3.2.0", "main") == (tmp_path / "main" / NAME, PACKAGED.read_bytes())
+    assert vc.fetch_schema("v3.2.0", "main")[:2] == (tmp_path / "main" / NAME, PACKAGED.read_bytes())
     assert [p.name for p in (tmp_path / "main").iterdir()] == [NAME]
 
 
@@ -287,8 +287,20 @@ def test_without_its_libraries_it_does_not_say_the_contract_is_invalid(tmp_path)
 
 def test_a_relative_cache_folder_is_left_alone(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # "~/.cache" stays relative when there is no home folder
-    vc.save(Path("~/.cache/odcs-schemas/main") / NAME, b"{}")
+    monkeypatch.setattr(vc, "CACHE", Path("~/.cache/odcs-schemas"))
+    vc.save(vc.CACHE / "main" / NAME, b"{}")
     assert not list(tmp_path.iterdir())
+    (vc.CACHE / "main").mkdir(parents=True)
+    (vc.CACHE / "main" / NAME).write_text(json.dumps(SCHEMA))
+    monkeypatch.setattr(vc, "download", lambda ref, file: PACKAGED.read_bytes())
+    assert vc.fetch_schema("v3.2.0", "main")[1] == PACKAGED.read_bytes()
+
+
+@pytest.mark.parametrize("bad", ["customProperties: &a\n- value: *a\n", "kind: !!int abc\n"])
+def test_a_contract_that_breaks_the_check_does_not_hide_the_others(tmp_path, bad):
+    (tmp_path / "bad.odcs.yaml").write_text(f"apiVersion: v3.2.0\n{bad}")
+    code, report = run("--schema", PACKAGED, "bad.odcs.yaml", example_in(tmp_path), cwd=tmp_path)
+    assert (code, [r["valid"] for r in report]) == (2, [None, True])
 
 
 @pytest.mark.parametrize(("word", "quoted"), [("NO", "no"), ("on", "yes")])
@@ -310,6 +322,6 @@ def test_the_result_line_names_the_schema_without_its_folders(tmp_path, monkeypa
     monkeypatch.chdir(folder)
     assert vc.main(["x.odcs.yaml"]) == 0
     line = capsys.readouterr().out
-    assert f"schema {NAME} sha256:" in line and "a-persons-name" not in line
+    assert f"schema {NAME} (the project's {NAME}) sha256:" in line and "a-persons-name" not in line
     vc.main(["--json", "x.odcs.yaml"])
     assert json.loads(capsys.readouterr().out)[0]["schema"] == str(folder / NAME)
