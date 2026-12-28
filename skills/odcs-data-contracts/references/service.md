@@ -33,7 +33,7 @@ Each server needs `server` (an identifier) and `type`, plus the type's own requi
 `postgresql` needs `host`, `port`, `database`, `schema`; `snowflake` needs `account`, `database`,
 `schema`; `s3` needs `location`; `iceberg` needs `catalog` and `catalogUrl`; `bigquery` needs `project` and
 `dataset`). For another type, read its section of the docs page, for example
-`grep -n -i -A14 '^### kafka' references/odcs-docs/infrastructure-servers.md` from this skill's folder. The validator
+`grep -n -i -A14 '^### kafka' references/odcs-docs/infrastructure-servers.md` from this skill's folder. `datacontract lint`
 names any missing field. Use variables for anything environment-specific:
 
 ```yaml
@@ -57,7 +57,7 @@ For four types the docs and the JSON schema disagree about what is required:
 | `postgresql` | `port` and `schema` are optional | requires both | give both; the docs' default port is 5432 |
 | `mysql` | `port` is optional | requires it | give it; the docs' default is 3306 |
 | `snowflake` | `host`, `port` and `warehouse` are required | optional | give them, or a `TODO` |
-| `kinesis` | `stream` is required | rejects it | tell the user; in `customProperties` it validates, but tools won't look there |
+| `kinesis` | `stream` is required | rejects it, but `datacontract lint` doesn't | include it, and tell the user that stricter validators may reject it |
 
 ## Price
 

@@ -60,8 +60,8 @@ def report(repo: Path, reviewed: str) -> str:
 The standard's `main` branch changed in the docs, changelog or schema since the skills were last reviewed against it.
 
 - [ ] Read the diff and correct whatever it makes wrong in `skills/`, starting with the lines listed below.
-- [ ] Copy the changed docs pages and schema over the ones in `skills/`, as they are, and put the new commit in \
-`skills/odcs-data-contracts/assets/SOURCE.md`. CI fails until every copy matches the commit in the next step.
+- [ ] Copy the changed docs pages over the ones in `skills/` and the schema over the one in `tests/`, as they are, and \
+put the new commit in `skills/odcs-data-contracts/references/SOURCE.md`. CI fails until every copy matches the commit in the next step.
 - [ ] Put `{head}` in `.github/odcs-reviewed`. Until then, this issue is updated every week, or opened again.
 
 [Compare on GitHub]({COMPARE.format(reviewed, head)})

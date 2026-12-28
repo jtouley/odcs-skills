@@ -1,14 +1,11 @@
 name: CI
 
-# Runs the validator against the ODCS project's own examples and negative tests. A change here is checked
-# against the ODCS commit in .github/odcs-reviewed, so a change to the standard can't fail an unrelated pull
-# request. The weekly run checks the standard's main and dev branches instead.
+# Checks the guides and their examples against the ODCS commit in .github/odcs-reviewed, so a change to the standard
+# can't fail an unrelated pull request. .github/workflows/odcs-changes.yml watches the standard for changes.
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
@@ -16,10 +13,6 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        odcs-ref: ${{ fromJSON(github.event_name == 'schedule' && '["main", "dev"]' || '["reviewed"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,20 +22,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bitol-io/open-data-contract-standard
-          ref: ${{ matrix.odcs-ref == 'reviewed' && steps.reviewed.outputs.commit || matrix.odcs-ref }}
+          ref: ${{ steps.reviewed.outputs.commit }}
           path: odcs
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.x" # the runner image no longer offers 3.9, the oldest version the scripts support
-      - run: pip install pyyaml "jsonschema>=4.18" pytest ruff
-      - run: ruff check .github skills tests && ruff format --check .github skills tests
+          python-version: "3.x"
+      - run: pip install pyyaml "jsonschema>=4.18" pytest ruff datacontract-cli==1.3.1
+      - run: ruff check .github tests && ruff format --check .github tests
       - run: pytest -q
-      - run: python skills/odcs-data-contracts/scripts/selftest.py odcs
+      - run: datacontract lint --all-errors --no-inline-references examples/sales/sales.odcs.yaml
       - name: The copied schema and docs are the ones from the reviewed commit
-        if: matrix.odcs-ref == 'reviewed'
         run: |
-          cmp odcs/schema/odcs-json-schema-v3.2.0.json skills/odcs-data-contracts/assets/packaged-odcs-json-schema-v3.2.0.json
+          cmp odcs/schema/odcs-json-schema-v3.2.0.json tests/odcs-json-schema-v3.2.0.json
           mkdir "$RUNNER_TEMP/docs" && cp odcs/docs/*.md "$RUNNER_TEMP/docs"
           diff -r "$RUNNER_TEMP/docs" skills/odcs-data-contracts/references/odcs-docs
           cmp odcs/docs/context.md skills/odcs-context/references/odcs-docs/context.md

@@ -9,8 +9,8 @@ SPDX-License-Identifier: Apache-2.0
 
 In a contract that stays on an older version, don't use `context`, `enum`, `synonyms`, `semanticType`, `deprecated`,
 `vendor` on a custom property, `encoding` on a server, the logical types `map` and `vector`, or a variable as a
-`port`. Newer server types, such as `iceberg` and `hana`, are missing too. The validator rejects them. If the user
-needs one, offer to upgrade.
+`port`. Newer server types, such as `iceberg` and `hana`, are missing too. `datacontract lint` rejects only some
+of them, so check for them yourself. If the user needs one, offer to upgrade.
 
 ## Steps
 
@@ -26,7 +26,7 @@ needs one, offer to upgrade.
     `exclusiveMinimum: true` becomes `exclusiveMinimum: 0`.
   - Keys the standard doesn't define are errors in most sections. Move them to `customProperties`.
 - **v2.x → v3:** a breaking redesign. Rebuild section by section against the docs rather than renaming keys
-  blindly, and validate as you go. The main renames:
+  blindly, and run `datacontract lint` as you go. It can't check the v2.x original. The main renames:
   - `uuid` → `id`; `dataset` → `schema`; `dataset[].table` → `schema[].name`; `dataGranularity` →
     `dataGranularityDescription`; `columns` → `properties`; `columns[].column` → `properties[].name`.
   - `isPrimaryKey` → `primaryKey`; `isUnique` → `unique`; `isNullable: false` → `required: true` (the sense

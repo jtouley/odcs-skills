@@ -30,22 +30,23 @@ contract compares them.
 
 ## The check
 
-A test in the project (pytest shown; any runner works) loads both files and asserts the mapping, plus
-schema validity. A minimal version:
+A test in the project (pytest shown; any runner works) loads both files and asserts the mapping, and
+runs `datacontract lint`. A minimal version:
 
 ```python
-import json, yaml, jsonschema
+import subprocess
 from pathlib import Path
 
-# Quote dates in the contract: safe_load turns unquoted ones into date objects, which the schema rejects.
+import yaml
+
 contract = yaml.safe_load(Path("contracts/orders.odcs.yaml").read_text())
 models = {m["name"]: m for m in yaml.safe_load(Path("dbt/models/schema.yml").read_text())["models"]}
-schema = json.loads(Path("contracts/schemas/odcs-json-schema-v3.2.0.json").read_text())
 
 
 def test_contract_is_valid_odcs():
-    v = jsonschema.validators.validator_for(schema)(schema)
-    assert [e.message for e in v.iter_errors(contract)] == []
+    command = ["datacontract", "lint", "--all-errors", "--no-inline-references", "contracts/orders.odcs.yaml"]
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout
 
 
 def test_dbt_enforces_the_contract():
@@ -73,8 +74,8 @@ def test_quality_rules_point_at_real_dbt_tests():
                 assert (Path("dbt") / q["implementation"]).is_file(), q["implementation"]
 ```
 
-Vendor the JSON schema into the repo (with its source commit noted) so the test runs offline and doesn't
-change under you; `scripts/validate_contract.py` finds a vendored copy automatically.
+Pin the version of `datacontract-cli` in the project's development dependencies, so a new release can't change the
+result without anyone noticing.
 
 ## Versioning
 

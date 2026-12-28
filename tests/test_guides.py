@@ -2,18 +2,17 @@
 
 import json
 import re
-import subprocess
-import sys
 import textwrap
 from pathlib import Path
 
+import jsonschema
 import pytest
 import yaml
 
 SKILLS = Path(__file__).parents[1] / "skills"
 SKILL = SKILLS / "odcs-data-contracts"
-SCHEMA_FILE = SKILL / "assets" / "packaged-odcs-json-schema-v3.2.0.json"
-SCHEMA = json.loads(SCHEMA_FILE.read_text())
+# An unchanged copy of schema/odcs-json-schema-v3.2.0.json from the commit in .github/odcs-reviewed
+SCHEMA = json.loads(Path(__file__).with_name("odcs-json-schema-v3.2.0.json").read_text())
 GUIDES = [p for p in sorted(SKILLS.rglob("*.md")) if "odcs-docs" not in p.parts]
 SNIPPETS = [
     pytest.param(text, id=f"{guide.stem}-{n}")
@@ -29,18 +28,15 @@ def test_the_required_top_level_fields_are_the_schemas():
 
 
 @pytest.mark.parametrize("snippet", SNIPPETS)
-def test_the_yaml_in_the_guides_is_valid(tmp_path, snippet):
+def test_the_yaml_in_the_guides_is_valid(snippet):
     part = yaml.safe_load(textwrap.dedent(snippet))
     if isinstance(part, list):
         part = {"schema": [{"name": "t", "properties": part}]}
     elif "quality" in part:
         part = {"schema": [{"name": "t", **part}]}
     whole = {"apiVersion": "v3.2.0", "kind": "DataContract", "id": "x", "version": "1.0.0", **part}
-    contract = tmp_path / "x.odcs.yaml"
-    contract.write_text(yaml.safe_dump(whole))
-    command = [sys.executable, SKILL / "scripts" / "validate_contract.py", "--schema", SCHEMA_FILE, contract]
-    out = subprocess.run([str(c) for c in command], capture_output=True, text=True)
-    assert out.returncode == 0, out.stdout + out.stderr
+    validator = jsonschema.Draft201909Validator(SCHEMA)
+    assert [e.message for e in validator.iter_errors(whole)] == []
 
 
 def anchors(page):
