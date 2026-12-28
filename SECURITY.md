@@ -8,8 +8,9 @@ titled "Security contact request", with no details, and the maintainer will set 
 
 ## What to report
 
-- **The validator:** a contract or schema file that makes it run code, write outside its cache folder, or
-  download from anywhere but the ODCS repository.
-- **The skills' instructions:** wording that leads an agent to run something harmful or to put secrets in a
+- **The skills' instructions:** wording that leads an agent to run something harmful, or to put secrets in a
   contract.
-- **The workflow:** anything that lets untrusted input run with more access than it needs.
+- **The workflows:** anything that lets untrusted input run, or gives a job more access than it needs.
+
+Report problems in the Data Contract CLI, which the skills use to check contracts, to
+[its own project](https://github.com/datacontract/datacontract-cli).

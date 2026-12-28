@@ -1,0 +1,45 @@
+name: ODCS changes
+
+# Once a week, compares the standard's main branch with the commit the skills were last reviewed against
+# (.github/odcs-reviewed), and opens or updates an issue with the diff. It never edits the skills.
+on:
+  schedule:
+    - cron: "43 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: odcs-changes
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bitol-io/open-data-contract-standard
+          ref: main
+          fetch-depth: 0
+          path: odcs
+          persist-credentials: false
+      - run: python3 .github/odcs_changes.py odcs > "$RUNNER_TEMP/issue.md"
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: The ODCS docs or schema changed
+        run: |
+          body="$RUNNER_TEMP/issue.md"
+          if [ ! -s "$body" ]; then echo "No changes since the last review."; exit 0; fi
+          number=$(gh issue list --state open --app github-actions --limit 100 --json number,title \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file "$body"
+          else
+            gh issue create --title "$TITLE" --body-file "$body"
+          fi

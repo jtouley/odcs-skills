@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: csv-to-contract
+expected_outcome: |
+  tickets.odcs.yaml is a valid ODCS v3.2.0 contract with all six columns. What only the sample suggests (keys,
+  required, unique, closed lists of values, limits) is left out and raised as questions, not written as fact.
+context:
+  scaffold_script: place-files.sh

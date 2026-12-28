@@ -1,0 +1,78 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: shipping
+version: 1.0.0
+status: draft
+name: Shipping
+domain: logistics
+customProperties:
+  - property: retention
+    value: 400 days
+schema:
+  - name: shipments
+    physicalType: table
+    description: Shipments leaving our warehouses. shipment_no and leg_no together identify a row.
+    quality:
+      - type: text
+        description: The table must have at least one row.
+    properties:
+      - name: shipment_no
+        logicalType: string
+        physicalType: VARCHAR(20)
+        description: Shipment number. Never empty.
+        required: true
+      - name: leg_no
+        logicalType: integer
+        physicalType: INTEGER
+        description: Leg of the journey, starting at 1. Never empty.
+      - name: order_id
+        logicalType: string
+        physicalType: VARCHAR(20)
+        description: The order being shipped. A large order is split over several shipments.
+        required: true
+        unique: true
+      - name: warehouse_id
+        logicalType: string
+        physicalType: VARCHAR(8)
+        description: Matches warehouse_id in the warehouses table.
+        required: true
+      - name: state
+        logicalType: string
+        physicalType: CHAR(1)
+        description: One of P (packed), T (in transit), D (delivered) or R (returned).
+        required: true
+      - name: weight
+        logicalType: number
+        physicalType: DECIMAL(10,2)
+        description: Weight of the leg's parcels.
+      - name: shipped_on
+        logicalType: string
+        physicalType: DATE
+        description: Day the leg left.
+        required: true
+      - name: delivered_at
+        logicalType: timestamp
+        physicalType: TIMESTAMP
+        description: Delivery time.
+      - name: recipient_email
+        logicalType: string
+        physicalType: VARCHAR(255)
+        description: Where we send tracking updates.
+  - name: warehouses
+    physicalType: table
+    description: One row per warehouse.
+    dataGranularityDescription: One row per warehouse.
+    properties:
+      - name: warehouse_id
+        logicalType: string
+        physicalType: VARCHAR(8)
+        description: Warehouse code.
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+      - name: city
+        logicalType: string
+        physicalType: VARCHAR(80)
+        description: City the warehouse is in.
+        required: true
