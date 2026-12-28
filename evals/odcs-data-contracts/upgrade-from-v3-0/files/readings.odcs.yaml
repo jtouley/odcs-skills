@@ -1,0 +1,42 @@
+apiVersion: v3.0.2
+kind: DataContract
+id: meter-readings
+version: 2.1.0
+status: active
+name: Meter readings
+schema:
+  - name: readings
+    physicalType: table
+    description: One row per meter and hour.
+    quality:
+      - type: library
+        rule: rowCount
+        mustBeGreaterThan: 0
+    properties:
+      - name: reading_id
+        logicalType: string
+        physicalType: VARCHAR(36)
+        required: true
+        unique: true
+        quality:
+          - type: library
+            rule: duplicateCount
+            mustBe: 0
+      - name: kwh
+        logicalType: number
+        physicalType: DECIMAL(10,3)
+        required: true
+        logicalTypeOptions:
+          minimum: 0
+          exclusiveMinimum: true
+      - name: tariff
+        logicalType: string
+        physicalType: VARCHAR(5)
+        quality:
+          - type: library
+            rule: validValues
+            validValues: [day, night]
+            mustBe: 0
+team:
+  - username: ana
+    role: Owner

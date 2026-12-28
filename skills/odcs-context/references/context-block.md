@@ -6,7 +6,8 @@ SPDX-License-Identifier: Apache-2.0
 # The `context` block (ODCS v3.2.0)
 
 `context` carries guidance for AI agents, LLMs, BI tools and semantic layers: how to use the data, which
-questions it answers, and what not to do with it. Normative sources: `docs/context.md` and
+questions it answers, and what not to do with it. Normative sources: the docs page, copied unchanged into
+[odcs-docs/context.md](odcs-docs/context.md), and
 [RFC-0038](https://github.com/bitol-io/tsc/blob/main/rfcs/approved/odcs-v3.2.0/0038-context.md).
 
 It's allowed in two places only: the **contract** (top level) and each **schema object**. There is no

@@ -24,8 +24,16 @@ def odcs(tmp_path):
 
     def commit(message="change", **files):
         for name, text in files.items():
-            path = tmp_path / {"doc": "docs/schema.md", "readme": "README.md"}[name]
-            path.parent.mkdir(exist_ok=True)
+            path = (
+                tmp_path
+                / {
+                    "doc": "docs/schema.md",
+                    "readme": "README.md",
+                    "example": "docs/examples/README.md",
+                    "contract": "docs/examples/sla/a.odcs.yaml",
+                }[name]
+            )
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
         git("add", "-A")
         git("commit", "-qm", message)
@@ -41,8 +49,8 @@ def test_nothing_is_reported_when_main_has_not_moved(odcs):
 
 
 def test_a_change_the_skills_do_not_depend_on_is_not_reported(odcs):
-    reviewed = odcs(doc="status is required\n", readme="a\n")
-    odcs(readme="b\n")
+    reviewed = odcs(doc="status is required\n", readme="a\n", example="a\n")
+    odcs(readme="b\n", example="b\n")
     assert changes.report(odcs.path, reviewed) == ""
 
 
@@ -52,6 +60,12 @@ def test_a_docs_change_is_reported_with_its_diff_and_the_new_commit(odcs):
     body = changes.report(odcs.path, reviewed)
     for text in ("-status is required", "+status is optional", "Make status optional", f"Put `{head}` in"):
         assert text in body
+
+
+def test_a_change_to_an_example_contract_is_reported(odcs):
+    reviewed = odcs(doc="a\n", contract="a: 1\n")
+    odcs(contract="a: 2\n")
+    assert "+a: 2" in changes.report(odcs.path, reviewed)
 
 
 def test_text_from_the_standard_stays_inside_its_code_block(odcs):
@@ -81,3 +95,16 @@ def test_a_reviewed_commit_that_is_gone_is_an_error(odcs):
     odcs(doc="a\n")
     with pytest.raises(subprocess.CalledProcessError):
         changes.report(odcs.path, "0" * 40)
+
+
+def test_it_lists_the_guide_lines_that_point_to_a_changed_page(odcs):
+    reviewed = odcs(doc="a\n")
+    odcs(doc="b\n")
+    assert "odcs-data-contracts/references/schema.md:" in changes.report(odcs.path, reviewed)
+
+
+def test_the_copied_docs_are_not_listed_as_guides(tmp_path):
+    (tmp_path / "s" / "odcs-docs").mkdir(parents=True)
+    (tmp_path / "s" / "odcs-docs" / "team.md").write_text("see odcs-docs/schema.md")
+    (tmp_path / "s" / "SKILL.md").write_text("intro\n[docs](references/odcs-docs/schema.md)\n")
+    assert changes.citing("schema.md", tmp_path) == ["  s/SKILL.md:2: [docs](references/odcs-docs/schema.md)"]

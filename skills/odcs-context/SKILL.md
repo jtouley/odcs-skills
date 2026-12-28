@@ -43,6 +43,9 @@ a README). Write yourself a short list of what is already known per schema objec
 `*_id` columns described as references), limitations, SLAs. Every question you skip because the contract
 answers it is time saved for the user; confirm those facts in the draft instead of asking.
 
+`context`, `synonyms` and `semanticType` need `apiVersion: v3.2.0`. If the contract is on an older version, ask before
+upgrading it. If there's no contract yet, write one first, with the `odcs-data-contracts` skill if it's installed.
+
 Also find out the target: which tool or agent will read this (text-to-SQL, a chat assistant, a BI semantic
 layer), because that decides how much to say about SQL versus business meaning.
 
@@ -90,8 +93,8 @@ chose yourself.
 
 Write without a draft in three cases:
 
-- The user asked you to save it and to use only what the contract already says. They have already decided both
-  things a draft would ask, so do it now, and put anything you'd add yourself in the report instead.
+- The request already settles what a draft would ask: what goes in, because it limits you to what the contract
+  says, and that you may save it. Do it now, and put anything you'd add yourself in the report instead.
 - The user told you to skip the draft.
 - Nobody is there to reply (see [When nobody can answer](#when-nobody-can-answer)).
 
@@ -105,22 +108,22 @@ Apply their corrections, then write it into the contract:
   a missing relationship, an SLA), list it as a suggestion instead of editing it, and bump the contract
   `version` only if the user asks.
 
-Then validate. If the `odcs-data-contracts` skill is installed alongside this one, use its validator
-(`scripts/validate_contract.py` in that skill's folder):
+Then check it with the [Data Contract CLI](https://cli.datacontract.com):
 
 ```bash
-python ../odcs-data-contracts/scripts/validate_contract.py path/to/contract.odcs.yaml
+datacontract lint --all-errors --no-inline-references path/to/contract.odcs.yaml
 ```
 
-If `pyyaml` or `jsonschema` is missing, step 4 of that skill says what to do. If the skill itself isn't
-installed, validate against the ODCS JSON schema for the contract's `apiVersion` with any draft 2019-09
-validator.
+It's valid when the output has the row `Data contract is valid against ODCS v3.2.0` and no warnings. If the command
+is missing, use `uvx --from datacontract-cli datacontract lint ...`, or ask before installing it. If you can't run it,
+the contract hasn't been checked, so say that. If the `odcs-data-contracts` skill is installed too, its
+`references/lint.md` explains misleading messages and the mistakes that pass.
 
 ### 5. Report
 
 Summarise what was added per level, the questions still without answers, the suggestions outside
-`context`. End with the validator's result line, copied exactly; "validation passed" doesn't say which schema
-it passed.
+`context`. End with the result of the check, for example
+`orders.odcs.yaml: valid against ODCS v3.2.0 (datacontract lint 1.3.1)`, or "not checked" and why.
 
 ## When nobody can answer
 
@@ -128,3 +131,6 @@ If you're running without a user to ask (a batch job, an automated agent, CI), d
 only what the contract itself supports (grain, the meaning of enum values it documents, its stated
 limitations as constraints, questions without answers), and put the questions you would have asked in your
 report so a person can finish the job.
+
+If the contract is older than v3.2.0, don't upgrade it and don't add `context`, `synonyms` or `semanticType`. Put what
+you would have written in the report, and say that it needs the upgrade.

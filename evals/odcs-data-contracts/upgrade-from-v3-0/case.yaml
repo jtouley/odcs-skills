@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: upgrade-from-v3-0
+expected_outcome: |
+  readings.odcs.yaml is a valid v3.2.0 contract with the same promises: the three library rules use metric, and kwh must
+  still be greater than 0. The reply lists the changes.
+context:
+  scaffold_script: place-files.sh

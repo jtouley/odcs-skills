@@ -3,20 +3,17 @@ Copyright 2026 Jason Touleyrou
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Writing an ODCS v3.2.0 contract
+# The skeleton, tables and columns
 
-The normative text is the ODCS docs, one page per section:
-https://github.com/bitol-io/open-data-contract-standard/tree/main/docs (inside an ODCS checkout, `docs/`).
-Worked examples for every feature are in `docs/examples/`. This page is the short path through them; open
-the doc page when you need a field not covered here.
+Each section names the ODCS docs pages it summarises. They are copied unchanged into
+[odcs-docs/](odcs-docs/), so you can look up a field that isn't here without a network.
 
-Contents: [Skeleton](#skeleton) · [Schema](#schema) ·
-[From a sample file](#from-a-sample-file) · [Type mapping](#type-mapping) ·
-[Quality](#quality) · [Relationships](#relationships) · [SLA](#sla) · [Servers](#servers) ·
-[Team, support, roles](#team-support-roles) · [Custom properties](#custom-properties) ·
-[Upgrading older contracts](#upgrading-older-contracts)
+Contents: [Skeleton](#skeleton) · [Schema](#schema) · [From a sample file](#from-a-sample-file) ·
+[Type mapping](#type-mapping) · [Relationships](#relationships) · [Custom properties](#custom-properties)
 
 ## Skeleton
+
+Docs: [fundamentals.md](odcs-docs/fundamentals.md)
 
 Required at the top level: `apiVersion`, `kind`, `id`, `version`. Everything else is optional. That
 includes `status`, which was required before v3.2.0.
@@ -55,6 +52,8 @@ other types (`'08:00'`, `'2024-01-01'`, `'yes'`), since ODCS expects strings the
 
 ## Schema
 
+Docs: [schema.md](odcs-docs/schema.md)
+
 `schema` is a list of **objects** (tables, views, topics, files, API payloads); each has `properties`
 (columns, fields), which can nest (`logicalType: object` with `properties`, or `array` with `items`).
 
@@ -70,6 +69,7 @@ Per property, the fields worth filling when the source says so:
 | `primaryKey` + `primaryKeyPosition` (1-based) | a primary key; composite keys number each column |
 | `partitioned` + `partitionKeyPosition` | partition columns |
 | `enum: [{value: a}, {value: b}]` | a CHECK/IN list, accepted_values test, or enum type; entries unique, at least one |
+| `authoritativeDefinitions: [{url: ..., type: ...}]` | there is a link to a policy, definition or glossary; it also goes on objects and at the top level |
 | `businessName` | the user or a glossary gives the name the business uses |
 | `classification` | the user names a sensitivity level (`public`, `restricted`, `confidential`...) |
 | `criticalDataElement: true` | the user says it's critical |
@@ -127,6 +127,8 @@ is stored.
 
 ## Type mapping
 
+Docs: [schema.md](odcs-docs/schema.md)
+
 Keep the source type verbatim in `physicalType`; choose `logicalType` by meaning:
 
 | Source types | logicalType |
@@ -145,46 +147,12 @@ Keep the source type verbatim in `physicalType`; choose `logicalType` by meaning
 | binary, bytea, blob | `string` with `logicalTypeOptions.format: binary` (there is no binary logicalType) |
 | json/variant with unknown shape | `object` (no properties) and say so in `description` |
 
-## Quality
-
-Rules go in a `quality` list on the object (table-level) or property (column-level). Four types:
-
-```yaml
-    quality:
-      - type: text                     # a human-readable expectation, not executable yet
-        description: Totals match the finance ledger at month end.
-      - metric: rowCount               # library (type: library may be omitted when metric is set)
-        mustBeGreaterThan: 0
-      - metric: duplicateValues        # table-level compound uniqueness
-        mustBe: 0
-        arguments:
-          properties: [tenant_id, order_id]
-      - type: sql
-        query: SELECT COUNT(*) FROM {object} WHERE amount < 0
-        mustBe: 0
-      - type: custom                   # a check that lives in another tool
-        engine: dbt
-        implementation: tests/orders_amount_positive.sql
-```
-
-Column-level library metrics: `nullValues`, `missingValues` (`arguments.missingValues: [null, '', 'N/A']`),
-`invalidValues` (`arguments.validValues: [...]` or `arguments.pattern: '...'`), `duplicateValues`.
-Table-level: `rowCount`, `duplicateValues` with `arguments.properties`.
-
-Operators take numbers: `mustBe`, `mustNotBe`, `mustBeGreaterThan`, `mustBeGreaterOrEqualTo`,
-`mustBeLessThan`, `mustBeLessOrEqualTo`, and two-element arrays `mustBeBetween: [min, max]`,
-`mustNotBeBetween`. Optional on any rule: `id`, `name`, `description`, `dimension` (`accuracy`,
-`completeness`, `conformity`, `consistency`, `coverage`, `timeliness`, `uniqueness`), `severity`,
-`businessImpact`, `unit` (`rows`, `percent`), `scheduler` + `schedule`.
-
-In SQL, `{object}` and `{property}` stand for the current table and column (per the data-quality page).
-Write the query in the dialect of the contract's server.
-
-A rule may carry several operators at once (e.g. `mustBeGreaterThan: 0` with `mustBeLessThan: 100`). Copies
-of the schema from before the 2026-10-29 snapshot reject that, so `mustBeBetween` is the portable way to
-express a range.
+A JSON or Avro schema keeps `required` somewhere else. In JSON Schema it's a list of names on the object, and a type of
+`[string, "null"]` still allows nulls. In Avro, a union with `null` is optional and any other field is required.
 
 ## Relationships
+
+Docs: [references.md](odcs-docs/references.md)
 
 Foreign keys. On a property, give only `to` (the property itself is the `from`); at the object level give
 both `from` and `to`. Both are strings for one column, or equal-length arrays for composite keys.
@@ -205,64 +173,9 @@ schema:
 `table.column` shorthand works for relationships only; elsewhere references use ids:
 `schema/<object id>/properties/<property id>`.
 
-## SLA
-
-```yaml
-slaProperties:
-  - property: latency      # availability, throughput, errorRate, generalAvailability, endOfSupport,
-    value: 4               # endOfLife, retention, frequency, latency, timeToDetect, timeToNotify, timeToRepair
-    unit: d
-    element: orders.updated_at
-  - property: frequency
-    value: 1
-    unit: d
-```
-
-`property` and `value` are required per entry. Only include SLAs the producer actually commits to.
-
-## Servers
-
-Each server needs `server` (an identifier) and `type`, plus the type's own required fields (e.g.
-`postgresql` needs `host`, `port`, `database`, `schema`; `snowflake` needs `account`, `database`,
-`schema`; `s3` needs `location`; `iceberg` needs `catalog` and `catalogUrl`; `bigquery` needs `project` and
-`dataset`). Check the type's section in `docs/infrastructure-servers.md`, and the validator will name any
-missing field. Use variables for anything environment-specific:
-
-```yaml
-servers:
-  - server: prod
-    type: postgresql
-    environment: prod
-    host: ${DB_HOST}
-    port: 5432
-    database: ${DB_NAME:-orders}
-    schema: public
-```
-
-Variables are allowed in string fields. `port` accepts an integer or a string, so `port: ${DB_PORT}` is
-fine; integer-only fields such as `primaryKeyPosition` or `partitionKeyPosition` can't hold `${...}`.
-
-## Team, support, roles
-
-```yaml
-team:
-  name: Orders team
-  members:
-    - username: jdoe
-      role: owner
-support:
-  - channel: '#orders-data'
-    tool: slack
-    url: https://example.slack.com/archives/C0000000
-roles:
-  - role: orders_reader
-    access: read
-    firstLevelApprovers: Orders team
-```
-
-`team` as a bare list is the deprecated pre-v3.1 form. Only fill these from what the user tells you.
-
 ## Custom properties
+
+Docs: [custom-other-properties.md](odcs-docs/custom-other-properties.md)
 
 Anything the standard doesn't cover (thresholds, policies, tool settings) goes in `customProperties`:
 
@@ -275,24 +188,3 @@ customProperties:
 
 `customProperties` is allowed at the top level and on most elements (objects, properties, quality rules,
 SLA entries, servers).
-
-## Upgrading older contracts
-
-- **v3.0/v3.1 → v3.2.0:** set `apiVersion: v3.2.0`; nothing breaks. Then consider `enum` instead of an
-  `invalidValues` list, `team: {members: [...]}` instead of a list, and dropping `dataProduct` (link from
-  the ODPS data product instead). Validate.
-- **v2.x → v3:** a breaking redesign. Rebuild section by section against the docs rather than renaming keys
-  blindly, and validate as you go. The main renames:
-  - `uuid` → `id`; `dataset` → `schema`; `dataset[].table` → `schema[].name`; `dataGranularity` →
-    `dataGranularityDescription`; `columns` → `properties`; `columns[].column` → `properties[].name`.
-  - `isPrimaryKey` → `primaryKey`; `isUnique` → `unique`; `isNullable: false` → `required: true` (the sense
-    flips); `partitionStatus` → `partitioned`; `clusterStatus`/`clusterKeyPosition` have no v3 field (keep
-    them as `customProperties` if they matter); `sampleValues` → `examples`;
-    `criticalDataElementStatus` → `criticalDataElement`; `encryptedColumnName` → `encryptedName`;
-    `transformSourceTables` → `transformSourceObjects`.
-  - `stakeholders` → `team`; `slaDefaultColumn` → `element` on each SLA entry; top-level connection fields
-    (`server`, `database`, `driver`, `username`, `password`...) → a `servers` entry, with secrets as
-    `${VARS}`.
-  - Quality: v2 rules (`code`, `toolName`, `toolRuleName`, `templateName`) become `type: custom` with
-    `engine` and `implementation`, or a library `metric` with an operator when the intent is a standard
-    metric.

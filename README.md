@@ -2,7 +2,8 @@
 
 Two [Agent Skills](https://agentskills.io) that make an AI coding agent write
 [Open Data Contract Standard](https://github.com/bitol-io/open-data-contract-standard) (ODCS) data contracts
-with the fields the standard already has, and a validator that names the real cause of each error.
+with the fields the standard already has and without made-up facts, and check them with the
+[Data Contract CLI](https://cli.datacontract.com).
 
 [![CI](https://github.com/jtouley/odcs-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/jtouley/odcs-skills/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -44,10 +45,6 @@ an agent with the skills installed wrote this, and left the owners and SLAs out:
           - value: cancelled
 ```
 
-```text
-sales.odcs.yaml: VALID  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json (cached from ref main) sha256:015669375144]
-```
-
 That is an excerpt of one unedited run. The whole input and output are in
 [`examples/sales/`](examples/sales/).
 
@@ -58,21 +55,21 @@ which maintains the standard.
 
 ## Quick start
 
-You need Node.js for the installer, Python 3.9 or later for the validator, and an agent that supports Agent
-Skills (Claude Code, Codex, Gemini CLI, OpenCode and others).
+You need Node.js for the installer, [uv](https://docs.astral.sh/uv/) for the Data Contract CLI, and an agent that
+supports Agent Skills (Claude Code, Codex, Gemini CLI, OpenCode and others).
 
 ```bash
 cd your-project
 npx skills add jtouley/odcs-skills --yes   # both skills, without prompts
-pip install pyyaml "jsonschema>=4.18"      # the validator's two libraries
+uv tool install datacontract-cli           # checks the contracts; pipx works too
 ```
 
 The installer puts both skills in `.agents/skills/` and links them into your agent's own skills folder, such
-as `.claude/skills/`. Install both: `odcs-context` uses the validator from `odcs-data-contracts`.
+as `.claude/skills/`.
 
 Then ask your agent for a contract, for example "write an ODCS data contract for the tables in `orders.sql`".
-It loads the skill by itself. Its answer should end with the validator's result line, like the `VALID` line
-above, which names the schema the contract passed.
+It loads the skill by itself. Its answer should end with the result of the check, such as
+`orders.odcs.yaml: valid against ODCS v3.2.0 (datacontract lint 1.3.1)`.
 
 To install without Node.js, copy the two folders by hand:
 
@@ -86,7 +83,7 @@ cp -R odcs-skills/skills/odcs-data-contracts odcs-skills/skills/odcs-context you
 
 | Skill | Use it to | Example request |
 | --- | --- | --- |
-| [`odcs-data-contracts`](skills/odcs-data-contracts/SKILL.md) | Write a contract from DDL, dbt, a schema or a description. Validate one and explain failures. Fix, review or upgrade an older one. | "Why does `payments.odcs.yaml` fail validation?" |
+| [`odcs-data-contracts`](skills/odcs-data-contracts/SKILL.md) | Write a contract from DDL, dbt, a schema or a description. Check one and explain failures. Fix, review or upgrade an older one. | "Why does `payments.odcs.yaml` fail validation?" |
 | [`odcs-context`](skills/odcs-context/SKILL.md) | Build the v3.2.0 `context` block (guidance for AI agents), synonyms and measures by asking the data's owner. | "Add guidance for AI agents to this contract. Ask me what you need to know." |
 
 Three rules run through both:
@@ -95,28 +92,20 @@ Three rules run through both:
   foreign key, `context` for guidance to AI agents. Custom properties are for what the standard doesn't cover.
 - **Don't invent commitments.** Owners, SLAs, servers and thresholds nobody stated are left out or marked
   `TODO`, and listed in the agent's report.
-- **Validate, then say which schema it passed.**
+- **Check it, then say how.** The agent runs `datacontract lint`, fixes what it finds, and reports the result, or says
+  the contract wasn't checked.
 
-### An error that names the cause
+### Checking a contract
 
-[`examples/broken.odcs.yaml`](examples/broken.odcs.yaml) has three mistakes agents often make. A plain JSON
-Schema validator reports two of them like this:
+The skills don't include a validator. They use `datacontract lint` from the
+[Data Contract CLI](https://github.com/datacontract/datacontract-cli), a separate open-source project:
 
-```text
-$.schema[0].properties[0]: Unevaluated properties are not allowed ('nullable' was unexpected)
-$.schema[0].properties[0].quality[0]: Unevaluated properties are not allowed ('element' was unexpected)
+```bash
+datacontract lint --all-errors --no-inline-references examples/sales/sales.odcs.yaml
 ```
 
-This validator says what each should be:
-
-```text
-examples/broken.odcs.yaml: INVALID (3 errors)  [apiVersion v3.2.0; schema odcs-json-schema-v3.2.0.json (cached from ref main) sha256:015669375144]
-  ERROR   $.schema[0].properties[0].logicalType: 'decimal' is not one of ['string', 'date', 'timestamp', 'time', 'number', 'integer', 'object', 'array', 'boolean', 'map', 'vector']
-  ERROR   $.schema[0].properties[0].nullable: `nullable` is not an ODCS field here: use `required: true` for non-null; the default is nullable.
-  ERROR   $.schema[0].properties[0].quality[0].element: `element` is not allowed here: quality rules attach to the schema object or property they sit under; there is no `element` key (SLA entries are the exception).
-```
-
-Every message and its fix is listed in [errors.md](skills/odcs-data-contracts/references/errors.md).
+[lint.md](skills/odcs-data-contracts/references/lint.md) tells the agent how to read the result, which messages
+mislead, and which mistakes pass, so it can look for those itself.
 
 ### Guidance for AI agents, built by interview
 
@@ -143,45 +132,19 @@ project](https://github.com/jtouley/health-data-registry/tree/c1c41c86e3343caffc
 can't catch this, because both versions are valid. The agent writing the contract has to be told which part
 of the standard to reach for.
 
-## The validator on its own
-
-It runs without an agent. From a clone of this repository:
-
-```bash
-pip install pyyaml "jsonschema>=4.18"
-python skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sales.odcs.yaml examples/broken.odcs.yaml
-```
-
-| Option | What it does |
-| --- | --- |
-| `contracts` | One or more files. Each is checked against the schema for its own `apiVersion`. |
-| `--schema PATH` | Use this copy of the schema. The `ODCS_SCHEMA` environment variable does the same. |
-| `--ref REF` | The branch or commit of the ODCS repository to download the schema from. Default `main`. |
-| `--json` | Print the report as JSON. |
-
-- **Where the schema comes from.** The validator looks for `odcs-json-schema-<apiVersion>.json` in the
-  contract's folder and the working directory, and above them up to the repository root. If there is none it
-  downloads the file from the ODCS repository and caches it under `~/.cache/odcs-schemas`. With no network, as
-  in many agent sandboxes, it uses [the v3.2.0 copy packaged with the skill](skills/odcs-data-contracts/assets/SOURCE.md)
-  and says so. It prints where the schema came from and its SHA-256, because the published schema for a version
-  sometimes changes.
-- **Exit status.** 0 when every contract is valid (warnings allowed), 1 when any is invalid, 2 when any
-  couldn't be checked (it is missing or isn't YAML, or no usable schema was found) or the script couldn't run.
-  Contracts that can be checked are still reported.
-- **Warnings.** Deprecated fields such as top-level `dataProduct` and `quality[].rule`.
-
 ## Limitations
 
-- **The validator checks the schema, not your choices.** It passes a contract that uses a made-up property
-  where `enum` would do. Only the skill's instructions cover that, and an agent can still ignore them.
+- **Lint checks the shape, not your choices.** It passes a contract that uses a made-up property where `enum` would do.
+  Only the skill's instructions cover that, and an agent can still ignore them.
 - **Small evidence.** I ran three tasks once each, scored on checks I wrote myself: 16 of 16 passed with the
-  skills and 12 without. The tasks are in [`evals/`](evals/), with three added since, for mistakes that turned up
-  in Codex and Antigravity. Nobody else has measured it.
-- **ODCS v3.2.0 only for writing.** The validator checks older versions against their own schemas, but the
-  authoring guidance is written for v3.2.0.
+  skills and 12 without. The tasks are in [`evals/`](evals/), with six added since, for mistakes that turned up
+  in Codex and Antigravity and to compare versions of the guides. Nobody else has measured it.
+- **ODCS v3.2.0 only for writing.** `datacontract lint` also checks v3.0 and v3.1 contracts, but the authoring guidance
+  is written for v3.2.0.
 - **It doesn't replace the standard.** The
   [ODCS docs](https://bitol-io.github.io/open-data-contract-standard/latest/) are normative. Where a skill and
-  the docs disagree, the docs win.
+  the docs disagree, the docs win. The skills include an unchanged copy of the docs pages, so agents can look
+  up a field without a network.
 - **`context` needs a person.** With nobody to ask, `odcs-context` writes only what the contract itself
   supports and lists the questions it would have asked.
 
@@ -193,19 +156,15 @@ them. Pull requests are welcome. Before opening one:
 
 ```bash
 pip install pyyaml "jsonschema>=4.18" pytest ruff
-ruff check .github skills tests && ruff format --check .github skills tests
+ruff check .github tests && ruff format --check .github tests
 pytest -q
-git clone https://github.com/bitol-io/open-data-contract-standard.git odcs
-python skills/odcs-data-contracts/scripts/selftest.py odcs
 ```
 
-`selftest.py` runs the validator over the ODCS project's own files: every contract in `docs/examples/` must
-pass, and every one in `src/script/negative-tests/` must fail with an explained error.
-[CI](.github/workflows/ci.yml) runs all of this on every change, against the ODCS commit the skills were last
-reviewed against ([`.github/odcs-reviewed`](.github/odcs-reviewed)), and once a week against the standard's
-`main` and `dev` branches. Another [weekly check](.github/workflows/odcs-changes.yml) compares that commit with
-`main` and opens an issue with the diff if the docs, changelog or schema changed. A person then decides what the
-skills need.
+The tests check that the YAML in the guides is valid and that their links work. [CI](.github/workflows/ci.yml) runs them
+on every change, and checks that the copied docs match the ODCS commit the skills were last reviewed against
+([`.github/odcs-reviewed`](.github/odcs-reviewed)). A [weekly check](.github/workflows/odcs-changes.yml) compares that
+commit with `main` and opens an issue with the diff if the docs, changelog or schema changed. A person then decides
+what the skills need.
 
 For questions about ODCS itself, ask the [Bitol community](https://bitol.io).
 
