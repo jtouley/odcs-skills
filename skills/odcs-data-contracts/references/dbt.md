@@ -34,6 +34,7 @@ A test in the project (pytest shown; any runner works) loads both files and asse
 runs `datacontract lint`. A minimal version:
 
 ```python
+import json
 import subprocess
 from pathlib import Path
 
@@ -43,10 +44,12 @@ contract = yaml.safe_load(Path("contracts/orders.odcs.yaml").read_text())
 models = {m["name"]: m for m in yaml.safe_load(Path("dbt/models/schema.yml").read_text())["models"]}
 
 
-def test_contract_is_valid_odcs():
-    command = ["datacontract", "lint", "--all-errors", "--no-inline-references", "contracts/orders.odcs.yaml"]
-    result = subprocess.run(command, capture_output=True, text=True)
-    assert result.returncode == 0, result.stdout
+def test_contract_is_valid_odcs(tmp_path):
+    report = tmp_path / "lint.json"
+    options = ["--all-errors", "--no-inline-references", "--output-format", "json", "--output", str(report)]
+    subprocess.run(["datacontract", "lint", *options, "contracts/orders.odcs.yaml"], capture_output=True)
+    found = json.loads(report.read_text())
+    assert found["result"] == "passed", found["checks"]  # the exit status is 0 for warnings too
 
 
 def test_dbt_enforces_the_contract():
