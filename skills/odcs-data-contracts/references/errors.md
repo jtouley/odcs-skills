@@ -37,7 +37,9 @@ error, or run the script, before renaming anything.
 | `logicalTypeOptions: 'dimensions' is a required property` | `vector` needs a size | `logicalTypeOptions: {dimensions: 1536}` |
 | `enum: [] should be non-empty` | empty enum | list at least one `{value: ...}` or drop `enum` |
 | `enum: [...] has non-unique elements` | duplicate enum entries | each `value` once |
-| `enum[0]: 'value' is a required property` | enum entries are objects | `- value: pending` (optionally `label`, `description`) not `- pending` |
+| `enum[0]: 'pending' is not of type 'object'` | a bare value in the list | `- value: pending` (optionally `label`, `description`) not `- pending` |
+| `enum[0]: 'value' is a required property` | an entry without `value` | add `value:`; `label` and `description` only explain it |
+| `synonyms[0]: 'revenue' is not of type 'object'` | a bare value in the list | `- synonym: revenue` not `- revenue` |
 | `synonyms[0]: 'synonym' is a required property` | wrong key in a synonym entry | `- synonym: revenue` |
 
 ## Quality rules

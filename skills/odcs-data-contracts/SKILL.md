@@ -11,8 +11,8 @@ description: >-
   BI tools (the `context` block, synonyms, measures), use odcs-context instead.
 license: Apache-2.0
 compatibility: >-
-  Python 3.9+ with PyYAML and jsonschema 4.18+ for scripts/validate_contract.py. Network access only to
-  download the ODCS JSON schema when no local copy is found.
+  Python 3.9+ with PyYAML and jsonschema 4.18+ for scripts/validate_contract.py. Uses the network only to
+  download the ODCS JSON schema when no local copy is found; without it, v3.2.0 uses a packaged copy.
 metadata:
   version: "0.1.0"
   odcs-version: "v3.2.0"
@@ -36,7 +36,8 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    (look for existing `*.odcs.yaml` files or a vendored `odcs-json-schema-*.json`). When editing a
    contract, keep its version unless the user asks to upgrade.
 2. **Gather the source.** DDL, dbt models, sample rows, an existing contract, or the user's description.
-   Read it fully before writing; columns, keys, nullability and allowed values come from here.
+   Read it fully before writing; columns, keys, nullability and allowed values come from here. If all you
+   have is sample data, first read what it can't show: [From a sample file](references/authoring.md#from-a-sample-file).
 3. **Write or edit the contract.** Follow [references/authoring.md](references/authoring.md): the skeleton,
    type mapping, and the shapes for quality rules, relationships, SLAs and servers. The `context` block
    (guidance for AI agents and BI tools) needs facts only the data's owners have; hand that part to the
@@ -48,9 +49,17 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    It picks the schema matching `apiVersion` (a local copy if one is in the project, else a download, cached),
    reports the root cause of each error rather than jsonschema's often misleading top-level message, and
    warns about deprecated fields. Look up unfamiliar errors in [references/errors.md](references/errors.md).
-   Needs `pyyaml` and `jsonschema`; if they can't be installed, say the contract is unvalidated.
-5. **Report.** Say what the contract covers, what you inferred and from what, and what is left as a
-   `TODO` for the user to decide. Paste the validator's final line so the user sees which schema it passed.
+   Needs `pyyaml` and `jsonschema`. If they're missing and can't be installed, put
+   `uv run --with pyyaml --with "jsonschema>=4.18"` in place of `python`. Don't start with `uv`: it writes to
+   a cache in the home folder, which many agent sandboxes block. If neither works, say the contract is
+   unvalidated.
+5. **Report.** Say what the contract covers, what you inferred and from what (name each `enum`, limit,
+   `required` or key that no one stated), and what is left as a `TODO` for the user to decide. End with the validator's result line, copied exactly:
+   ```text
+   orders.odcs.yaml: VALID  [apiVersion v3.2.0; schema .../odcs-json-schema-v3.2.0.json sha256:015669375144]
+   ```
+   "Validation passed" isn't enough: the published schema changes without a new version number, and this line
+   says which copy was used. If you validated some other way, say how instead.
 
 If the project keeps contracts next to dbt models, also read [references/dbt.md](references/dbt.md): the
 contract and the models should say the same thing, and a test can hold them to it.
@@ -79,7 +88,9 @@ invented one, and a consumer who reads `latency: 1 d` will plan around it. There
   `decimal`, `json`) is invalid. Put the precise type in `physicalType`.
 - Add `id` to elements that something references (relationships, quality rules others point to). Ids can't
   contain whitespace or `. # / \ @ ! % & ^`.
-- Use `enum` (v3.2.0) for a closed set of values; it's checked by the schema and tools read it.
+- Use `enum` (v3.2.0) for a closed set of values; it's checked by the schema and tools read it. Each entry is
+  an object, and its meaning goes in the entry, not in a custom property: `enum: [{value: "-", label: No
+  reported cases}, {value: U, label: Unavailable}]`. A bare list such as `enum: ["-", U]` is invalid.
 - Quality rules sit under the object or property they check: no `element` key. Library metrics
   (`nullValues`, `missingValues`, `invalidValues`, `duplicateValues`, `rowCount`) take numeric operators
   (`mustBe`, `mustBeLessThan`, `mustBeBetween: [a, b]` ...). Rules that live in another tool (dbt, Soda,
@@ -93,7 +104,9 @@ invented one, and a consumer who reads `latency: 1 d` will plan around it. There
 Validate first, then read it as a consumer would: can I tell what one row is (`dataGranularityDescription`,
 keys), what each column means, how fresh it is, who to ask, and what it must not be used for
 (`description.limitations`, `context.constraints`)? Report schema errors separately from judgment calls,
-and point to the line or path for each.
+and point to the line or path for each. Before you recommend a field, check its shape in
+[references/authoring.md](references/authoring.md) and show it in valid form. End with the validator's result
+line, as in step 5.
 
 ## When the standard and the JSON schema disagree
 

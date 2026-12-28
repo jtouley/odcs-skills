@@ -160,10 +160,12 @@ python skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sa
 
 - **Where the schema comes from.** The validator looks for `odcs-json-schema-<apiVersion>.json` in the
   contract's folder and the working directory, and above them up to the repository root. If there is none it
-  downloads the file from the ODCS repository and caches it under `~/.cache/odcs-schemas`. It prints the path
-  and SHA-256 of the schema it used, because the published schema for a version sometimes changes.
-- **Exit status.** 0 when every contract is valid (warnings allowed), 1 when any is invalid, 2 when a file is
-  missing, isn't YAML, or the schema couldn't be downloaded.
+  downloads the file from the ODCS repository and caches it under `~/.cache/odcs-schemas`. With no network, as
+  in many agent sandboxes, it uses [the v3.2.0 copy packaged with the skill](skills/odcs-data-contracts/assets/SOURCE.md)
+  and says so. It prints where the schema came from and its SHA-256, because the published schema for a version
+  sometimes changes.
+- **Exit status.** 0 when every contract is valid (warnings allowed), 1 when any is invalid, 2 when it couldn't
+  tell: a file is missing or isn't YAML, there is no schema to check against, or the script itself failed.
 - **Warnings.** Deprecated fields such as top-level `dataProduct` and `quality[].rule`.
 
 ## Limitations

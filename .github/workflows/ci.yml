@@ -36,3 +36,6 @@ jobs:
       - run: ruff check skills tests && ruff format --check skills tests
       - run: pytest -q
       - run: python skills/odcs-data-contracts/scripts/selftest.py odcs
+      - name: The packaged schema matches the published one
+        if: matrix.odcs-ref == 'main'
+        run: cmp odcs/schema/odcs-json-schema-v3.2.0.json skills/odcs-data-contracts/assets/packaged-odcs-json-schema-v3.2.0.json

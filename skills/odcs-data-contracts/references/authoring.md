@@ -10,7 +10,8 @@ https://github.com/bitol-io/open-data-contract-standard/tree/main/docs (inside a
 Worked examples for every feature are in `docs/examples/`. This page is the short path through them; open
 the doc page when you need a field not covered here.
 
-Contents: [Skeleton](#skeleton) · [Schema](#schema) · [Type mapping](#type-mapping) ·
+Contents: [Skeleton](#skeleton) · [Schema](#schema) ·
+[From a sample file](#from-a-sample-file) · [Type mapping](#type-mapping) ·
 [Quality](#quality) · [Relationships](#relationships) · [SLA](#sla) · [Servers](#servers) ·
 [Team, support, roles](#team-support-roles) · [Custom properties](#custom-properties) ·
 [Upgrading older contracts](#upgrading-older-contracts)
@@ -99,6 +100,25 @@ Maps and vectors (v3.2.0):
           dimensions: 1536       # required
           distanceMetric: cosine
 ```
+
+## From a sample file
+
+A CSV, a JSON payload or a few rows show what the data looked like once, not what the producer promises. A
+column with no blanks in 73 rows may still be blank next month.
+
+| The sample supports | It can't show, however clean it looks |
+| --- | --- |
+| column names, and a likely `logicalType` | `required`, `unique`, `primaryKey` |
+| `examples`, unless the values are personal data | `enum`: there may be values that haven't turned up yet |
+| | `logicalTypeOptions` limits (`minimum`, `maxLength`, `pattern`) and quality thresholds |
+
+Write what's in the right-hand column only when something else backs it: the user, documentation, code that
+enforces it, or an agreed contract for the same data. Otherwise leave it out and ask in your report, with what
+you saw: "`status` had only `placed`, `shipped` and `returned` in 73 rows. Is that the full list?"
+
+When you do write one, name it in your report with what backs it. "Follows the repository's conventions" hides
+the part the user needs to check: "`status` is an `enum` because `test_generate.py` expects a closed list, but
+its three values come only from the sample."
 
 ## Type mapping
 

@@ -13,7 +13,9 @@ The schema is the one matching each contract's `apiVersion`, found in this order
      .git), each searched to a depth of three (an ODCS checkout, or a project that vendors
      the schema). Outside a repository only the folder itself is searched;
   3. a download from github.com/bitol-io/open-data-contract-standard at --ref (default main),
-     cached under ~/.cache/odcs-schemas.
+     cached under ~/.cache/odcs-schemas when that folder can be written;
+  4. the copy packaged with this skill, when the download fails (an agent's sandbox often has no
+     network) and no other --ref was asked for.
 The schema used is printed with its SHA-256, because the rolling vX.Y.Z files get silent fixes.
 
 Why not print jsonschema's errors as they are: ODCS uses draft 2019-09 with oneOf/anyOf and
@@ -26,17 +28,19 @@ A contract whose `apiVersion` has no schema (a 404 on the download) is reported 
 and the other contracts are still checked.
 
 Exit status: 0 when every contract is valid (warnings allowed), 1 when any is invalid,
-2 on usage errors (file missing, unparseable YAML, schema download failed).
+2 when that couldn't be decided (file missing, unparseable YAML, no schema, an unexpected error).
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
 import re
 import sys
+import traceback
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -49,6 +53,8 @@ except ImportError:  # pragma: no cover
 
 RAW = "https://raw.githubusercontent.com/bitol-io/open-data-contract-standard/{ref}/schema/odcs-json-schema-{version}.json"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "odcs-schemas"
+# Named so that the search for a project's own schema doesn't take it for one.
+PACKAGED = Path(__file__).resolve().parents[1] / "assets"
 
 # Fields the standard keeps valid but has deprecated. (path regex, message)
 DEPRECATIONS = [
@@ -74,6 +80,8 @@ NOT_ODCS = {
     "rule": "deprecated; use `metric` (with `type: library`), or `type: sql` + `query`, or `type: custom` + `implementation`.",
     "pii": "use `classification` (e.g. `restricted`) and/or `tags`, or a customProperty.",
 }
+# Lists whose entries are objects that agents tend to write as bare values, and the key to put the value under.
+ENTRY_KEY = {"enum": "value", "synonyms": "synonym"}
 SPECIFIC = {
     "type": 0,
     "enum": 0,
@@ -128,7 +136,8 @@ def download_failed(name: str, url: str, why: Exception) -> SystemExit:
     return SystemExit(2)
 
 
-def find_schema(version: str, starts: list[Path], ref: str) -> Path:
+def find_schema(version: str, starts: list[Path]) -> Path | None:
+    """The project's own copy of the schema, if it has one."""
     name = f"odcs-json-schema-{version}.json"
     seen = set()
     for start in starts:
@@ -140,23 +149,43 @@ def find_schema(version: str, starts: list[Path], ref: str) -> Path:
                 hits = sorted(p for p in folder.glob(depth + name) if ".git" not in p.parts)
                 if hits:
                     return hits[0]
+    return None
+
+
+def save(path: Path, data: bytes) -> None:
+    """Cache a download if possible. A sandbox's home folder is often read-only, and that's fine."""
+    part = path.with_name(f"{path.name}.{os.getpid()}")
+    with contextlib.suppress(OSError):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part.write_bytes(data)
+        part.replace(path)
+
+
+def fetch_schema(version: str, ref: str) -> tuple[Path | str, bytes]:
+    """The published schema and where it came from: the cache, a download, or the packaged copy."""
+    name = f"odcs-json-schema-{version}.json"
     cached = CACHE / ref / name
-    if not cached.exists():
-        cached.parent.mkdir(parents=True, exist_ok=True)
-        url = RAW.format(ref=ref, version=version)
-        try:
-            with urllib.request.urlopen(url, timeout=30) as r:
-                cached.write_bytes(r.read())
-        except urllib.error.HTTPError as e:
-            if e.code != 404:
-                raise download_failed(name, url, e) from e
+    with contextlib.suppress(OSError):
+        return cached, cached.read_bytes()
+    url = RAW.format(ref=ref, version=version)
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            data = r.read()
+    except Exception as e:  # noqa: BLE001
+        if isinstance(e, urllib.error.HTTPError) and e.code == 404:
             raise NoSchemaForVersion(
                 f"no ODCS schema for apiVersion '{version}': no local {name}, and none at ref '{ref}' "
                 f"of the ODCS repository. Use a released version, or pass --schema PATH."
             ) from e
-        except Exception as e:  # noqa: BLE001
+        packaged = PACKAGED / f"packaged-{name}"
+        if ref != "main" or not packaged.exists():
             raise download_failed(name, url, e) from e
-    return cached
+        print(
+            f"note: could not download {name} ({e}); using the copy packaged with the skill", file=sys.stderr
+        )
+        return packaged, packaged.read_bytes()
+    save(cached, data)
+    return url, data
 
 
 def leaves(err):
@@ -211,6 +240,10 @@ def readable(e) -> str:
         return (
             f"matches {'more than one' if 'valid under each' in e.message else 'none'} of the allowed shapes"
         )
+    where = list(e.absolute_path)
+    if e.validator == "type" and len(where) > 1 and where[-2] in ENTRY_KEY and isinstance(where[-1], int):
+        entry = json.dumps({ENTRY_KEY[where[-2]]: e.instance}, ensure_ascii=False, default=str)
+        return f"{e.message}: each `{where[-2]}` entry is an object, so write `{entry}`"
     return e.message
 
 
@@ -345,13 +378,14 @@ def main(argv=None) -> int:
             return 2
         version = doc.get("apiVersion") if isinstance(doc, dict) else None
         try:
-            schema_path = a.schema or find_schema(
-                version
-                if isinstance(version, str) and re.fullmatch(r"v\d+\.\d+\.\d+", version)
-                else "latest",
-                [path.resolve().parent, Path.cwd()],
-                a.ref,
+            wanted = (
+                version if isinstance(version, str) and re.fullmatch(r"v\d+\.\d+\.\d+", version) else "latest"
             )
+            schema_path = a.schema or find_schema(wanted, [path.resolve().parent, Path.cwd()])
+            if schema_path:
+                data = Path(schema_path).read_bytes()
+            else:
+                schema_path, data = fetch_schema(wanted, a.ref)
         except NoSchemaForVersion as e:
             status = 1
             report.append(
@@ -366,7 +400,6 @@ def main(argv=None) -> int:
                 }
             )
             continue
-        data = Path(schema_path).read_bytes()
         schema = json.loads(data)
         validator = jsonschema.validators.validator_for(schema)(schema)
         errors = diagnose(doc, validator, key_definitions(schema))
@@ -399,4 +432,8 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:  # Python's own exit status after a traceback is 1, which here means "invalid"
+        traceback.print_exc()
+        sys.exit(2)
