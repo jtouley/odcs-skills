@@ -131,3 +131,6 @@ If you're running without a user to ask (a batch job, an automated agent, CI), d
 only what the contract itself supports (grain, the meaning of enum values it documents, its stated
 limitations as constraints, questions without answers), and put the questions you would have asked in your
 report so a person can finish the job.
+
+If the contract is older than v3.2.0, don't upgrade it and don't add `context`, `synonyms` or `semanticType`. Put what
+you would have written in the report, and say that it needs the upgrade.

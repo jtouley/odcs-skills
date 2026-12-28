@@ -57,7 +57,8 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    The `context` block (guidance for AI agents and BI tools) needs facts only the data's owners have; hand that
    part to the odcs-context skill, which interviews the user, rather than writing it from the schema alone.
    If that skill isn't installed, read `references/odcs-docs/context.md` and ask the user yourself.
-4. **Check it, then fix until valid.** Use the [Data Contract CLI](https://cli.datacontract.com):
+4. **Check it, then fix until valid.** In a review, don't edit the user's file: report what's wrong, and try your
+   suggestions on a copy. Use the [Data Contract CLI](https://cli.datacontract.com):
    ```bash
    datacontract lint --all-errors --no-inline-references path/to/contract.odcs.yaml
    ```

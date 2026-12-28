@@ -57,6 +57,6 @@ Check these yourself. All of them pass:
 - `enum`, `synonyms`, `semanticType`, `deprecated` or a server's `encoding` in a contract older than v3.2.0
 - an `enum` value that doesn't fit the column's `logicalType`
 - a relationship to a table or column that isn't in the contract, or composite lists of different lengths
-- deprecated fields: top-level `dataProduct`, `slaDefaultElement` and `team` as a list
+- deprecated fields: top-level `dataProduct`, `slaDefaultElement`, `rule` in a quality rule and `team` as a list
 - a field that belongs to another server type, such as `stream` on a `local` server
 - unknown fields inside a map's `key` or `value`
