@@ -72,7 +72,8 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
 5. **Report.** For a review, go through [the list below](#reviewing-someones-contract) first. For a contract you
    wrote or changed, say what it covers, what you inferred and from what (name each `enum`, limit, `required` or
    key that rests on indirect evidence, such as code or a test, and say what the evidence is), and what is left
-   as a `TODO` for the user to decide. End with the result of the last check, in one line:
+   as a `TODO` for the user to decide. For a contract you fixed, also name what lint lets through and you left in,
+   such as a deprecated field or a rule that can't mean what it says. End with the result of the last check, in one line:
    ```text
    orders.odcs.yaml: valid against ODCS v3.2.0 (datacontract lint 1.3.1)
    ```
