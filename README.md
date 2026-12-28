@@ -175,13 +175,14 @@ python skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sa
 - **The validator checks the schema, not your choices.** It passes a contract that uses a made-up property
   where `enum` would do. Only the skill's instructions cover that, and an agent can still ignore them.
 - **Small evidence.** I ran three tasks once each, scored on checks I wrote myself: 16 of 16 passed with the
-  skills and 12 without. The tasks are in [`evals/`](evals/), with three added since, for mistakes that turned up
-  in Codex and Antigravity. Nobody else has measured it.
+  skills and 12 without. The tasks are in [`evals/`](evals/), with five added since, for mistakes that turned up
+  in Codex and Antigravity and to compare versions of the guides. Nobody else has measured it.
 - **ODCS v3.2.0 only for writing.** The validator checks older versions against their own schemas, but the
   authoring guidance is written for v3.2.0.
 - **It doesn't replace the standard.** The
   [ODCS docs](https://bitol-io.github.io/open-data-contract-standard/latest/) are normative. Where a skill and
-  the docs disagree, the docs win.
+  the docs disagree, the docs win. The skills include an unchanged copy of the docs pages, so agents can look
+  up a field without a network.
 - **`context` needs a person.** With nobody to ask, `odcs-context` writes only what the contract itself
   supports and lists the questions it would have asked.
 

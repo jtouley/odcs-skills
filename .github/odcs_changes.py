@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 REVIEWED = Path(__file__).with_name("odcs-reviewed")
+SKILLS = Path(__file__).parents[1] / "skills"
 PATHS = ["docs/*.md", "docs/*.yaml", "CHANGELOG.md", "schema/odcs-json-schema-v3.2.0.json"]
 COMPARE = "https://github.com/bitol-io/open-data-contract-standard/compare/{}...{}"
 LIMIT = 50_000  # GitHub refuses an issue body over 65,536 characters
@@ -25,6 +26,18 @@ def fenced(text: str, language: str = "") -> str:
     """A code block that `text` can't end early. In one, GitHub doesn't notify the people it mentions."""
     fence = "`" * max(3, 1 + max(map(len, re.findall("`+", text)), default=0))
     return f"{fence}{language}\n{text}\n{fence}"
+
+
+def citing(page: str, skills: Path = SKILLS) -> list[str]:
+    """The lines in the skills that point to a docs page, so whoever reviews a change knows where to look."""
+    lines = []
+    for guide in sorted(skills.rglob("*.md")):
+        if "odcs-docs" in guide.relative_to(skills).parts:
+            continue
+        for n, line in enumerate(guide.read_text(encoding="utf-8").splitlines(), 1):
+            if f"odcs-docs/{page}" in line:
+                lines.append(f"  {guide.relative_to(skills)}:{n}: {line.strip()[:110]}")
+    return lines
 
 
 def report(repo: Path, reviewed: str) -> str:
@@ -40,12 +53,15 @@ def report(repo: Path, reviewed: str) -> str:
     if len(diff) > LIMIT:
         diff = diff[:LIMIT].rsplit("\n", 1)[0]
         cut = f"The diff is too long for an issue, so only the start is here. {COMPARE.format(reviewed, head)}\n\n"
+    pages = [Path(p) for p in git("diff", "--name-only", reviewed, head, "--", "docs/*.md").splitlines()]
+    cited = "\n".join("\n".join([p.name, *(citing(p.name) or ["  (no guide points to it)"])]) for p in pages)
     commits = git("log", "--no-merges", "--format=%h %cs %s", f"{reviewed}..{head}", "--", *PATHS)
     return f"""\
 The standard's `main` branch changed in the docs, changelog or schema since the skills were last reviewed against it.
 
-- [ ] Read the diff and correct whatever it makes wrong in `skills/`.
-- [ ] If the schema changed, copy it over the packaged one and update `skills/odcs-data-contracts/assets/SOURCE.md`.
+- [ ] Read the diff and correct whatever it makes wrong in `skills/`, starting with the lines listed below.
+- [ ] Copy the changed docs pages and schema over the ones in `skills/`, as they are, and put the new commit in \
+`skills/odcs-data-contracts/assets/SOURCE.md`. CI fails until every copy matches the commit in the next step.
 - [ ] Put `{head}` in `.github/odcs-reviewed`. Until then, this issue is updated every week, or opened again.
 
 [Compare on GitHub]({COMPARE.format(reviewed, head)})
@@ -53,6 +69,10 @@ The standard's `main` branch changed in the docs, changelog or schema since the 
 ## Files
 
 {fenced(git("diff", "--stat=100", reviewed, head, "--", *PATHS))}
+
+## Where the skills use the changed pages
+
+{fenced(cited or "No docs page changed.")}
 
 ## Commits
 

@@ -38,11 +38,22 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
 2. **Gather the source.** DDL, dbt models, sample rows, an existing contract, or the user's description.
    Read it fully before writing; columns, keys, nullability and allowed values come from here. Before you
    take any of those from sample data, read what it can't show:
-   [From a sample file](references/authoring.md#from-a-sample-file).
-3. **Write or edit the contract.** Follow [references/authoring.md](references/authoring.md): the skeleton,
-   type mapping, and the shapes for quality rules, relationships, SLAs and servers. The `context` block
-   (guidance for AI agents and BI tools) needs facts only the data's owners have; hand that part to the
-   odcs-context skill, which interviews the user, rather than writing it from the schema alone.
+   [From a sample file](references/schema.md#from-a-sample-file).
+3. **Write or edit the contract.** Open the guide for the part you're working on:
+
+   | Working on | Guide |
+   | --- | --- |
+   | a new contract, tables, columns, types, keys, relationships, custom properties | [references/schema.md](references/schema.md) |
+   | quality rules | [references/quality.md](references/quality.md) |
+   | SLAs, servers, price, team, support, roles | [references/service.md](references/service.md) |
+   | an older ODCS version | [references/upgrading.md](references/upgrading.md) |
+
+   For a field the guides don't cover, search the standard's own docs, copied unchanged into
+   `references/odcs-docs/`: `grep -n "transformDescription" references/odcs-docs/*.md`. Read the rows and example you
+   need, not whole pages.
+
+   The `context` block (guidance for AI agents and BI tools) needs facts only the data's owners have; hand that
+   part to the odcs-context skill, which interviews the user, rather than writing it from the schema alone.
 4. **Validate, then fix until valid.**
    ```bash
    python scripts/validate_contract.py path/to/contract.odcs.yaml   # path relative to this skill's folder
@@ -58,9 +69,10 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    can't be installed, put `uv run --no-project --with pyyaml --with "jsonschema>=4.18"` in place of `python`;
    without `--no-project`, uv would also set up the user's own project. Don't start with `uv`: it writes to a
    cache in the home folder, which many agent sandboxes block. If neither works, the contract is unvalidated.
-5. **Report.** Say what the contract covers, what you inferred and from what (name each `enum`, limit,
-   `required` or key that rests on indirect evidence, such as code or a test, and say what the evidence is),
-   and what is left as a `TODO` for the user to decide. End with the validator's result line, copied exactly:
+5. **Report.** For a review, go through [the list below](#reviewing-someones-contract) first. For a contract you
+   wrote or changed, say what it covers, what you inferred and from what (name each `enum`, limit, `required` or
+   key that rests on indirect evidence, such as code or a test, and say what the evidence is), and what is left
+   as a `TODO` for the user to decide. End with the validator's result line, copied exactly:
    ```text
    orders.odcs.yaml: VALID  [apiVersion v3.2.0; schema .../odcs-json-schema-v3.2.0.json sha256:015669375144]
    ```
@@ -89,9 +101,9 @@ invented one, and a consumer who reads `latency: 1 d` will plan around it. There
 
 - Every schema object and property needs `name`. `physicalName` is the actual table/column name when it
   differs, and `businessName` is what the business calls it.
-- `physicalType` is the platform type verbatim (`VARCHAR(18)`, `timestamp with time zone`). `logicalType` is one of `string`, `date`, `timestamp`,
-  `time`, `number`, `integer`, `object`, `array`, `boolean`, `map`, `vector`; anything else (e.g. `binary`,
-  `decimal`, `json`) is invalid. Put the precise type in `physicalType`.
+- `physicalType` is the platform type verbatim (`VARCHAR(18)`, `timestamp with time zone`). `logicalType` is one
+  of `string`, `date`, `timestamp`, `time`, `number`, `integer`, `object`, `array`, `boolean`, `map`, `vector`;
+  anything else (e.g. `binary`, `decimal`, `json`) is invalid. Put the precise type in `physicalType`.
 - Add `id` to elements that something references (relationships, quality rules others point to). Ids can't
   contain whitespace or `. # / \ @ ! % & ^`.
 - Use `enum` (v3.2.0) for a closed set of values; it's checked by the schema and tools read it. Each entry is
@@ -108,16 +120,26 @@ invented one, and a consumer who reads `latency: 1 d` will plan around it. There
 
 ## Reviewing someone's contract
 
-Validate first, then read it as a consumer would: can I tell what one row is (`dataGranularityDescription`,
-keys), what each column means, how fresh it is, who to ask, and what it must not be used for
-(`description.limitations`, `context.constraints`)? Report schema errors separately from judgment calls,
-and point to the line or path for each. Before you recommend a field, check its shape in
-[references/authoring.md](references/authoring.md) and show it in valid form. End with the validator's result
-line, as in step 5.
+Validate first. The validator only checks shape, so then read the contract as someone who has to use the data, and
+go through this list. It's for your own use: leave it out of the report.
+
+- [ ] What is one row, and what identifies it (`dataGranularityDescription`, keys, `relationships`)?
+- [ ] What does each column mean: units, codes, and what an empty value means?
+- [ ] Do the fields say what the descriptions say? "Never empty" needs `required`, "one of" needs `enum`.
+- [ ] Is anything in `customProperties` or a text rule that has a standard field or metric?
+- [ ] How fresh is the data, and how long is it kept ([docs](references/odcs-docs/service-level-agreement.md))?
+- [ ] Who can be asked ([team](references/odcs-docs/team.md),
+      [support](references/odcs-docs/support-communication-channels.md))?
+- [ ] What must it not be used for (`description.limitations`, `context.constraints`)? Is personal data classified?
+- [ ] Is every piece of YAML you suggest valid? Validate a copy of the contract with your changes in it.
+
+Report schema errors separately from judgement calls, with the line or path for each, and end with the
+validator's result line, as in step 5.
 
 ## When the standard and the JSON schema disagree
 
-The standard (the `docs/` pages) takes precedence over the JSON schema, which is a companion and may lag.
+The standard (the docs pages, copied in `references/odcs-docs/`) takes precedence over the JSON schema, which is
+a companion and may lag.
 The rolling `odcs-json-schema-vX.Y.Z.json` also gets silent fixes, so a contract can pass against one copy
 and fail against a newer one; that's why the validator prints the schema's SHA-256. If a contract follows
 the docs but fails the schema, say so plainly rather than bending the contract, and suggest the user raise

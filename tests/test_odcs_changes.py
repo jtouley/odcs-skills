@@ -73,3 +73,16 @@ def test_a_reviewed_commit_that_is_gone_is_an_error(odcs):
     odcs(doc="a\n")
     with pytest.raises(subprocess.CalledProcessError):
         changes.report(odcs.path, "0" * 40)
+
+
+def test_it_lists_the_guide_lines_that_point_to_a_changed_page(odcs):
+    reviewed = odcs(doc="a\n")
+    odcs(doc="b\n")
+    assert "odcs-data-contracts/references/schema.md:" in changes.report(odcs.path, reviewed)
+
+
+def test_the_copied_docs_are_not_listed_as_guides(tmp_path):
+    (tmp_path / "s" / "odcs-docs").mkdir(parents=True)
+    (tmp_path / "s" / "odcs-docs" / "team.md").write_text("see odcs-docs/schema.md")
+    (tmp_path / "s" / "SKILL.md").write_text("intro\n[docs](references/odcs-docs/schema.md)\n")
+    assert changes.citing("schema.md", tmp_path) == ["  s/SKILL.md:2: [docs](references/odcs-docs/schema.md)"]

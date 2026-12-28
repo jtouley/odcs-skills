@@ -70,7 +70,7 @@ error, or run the script, before renaming anything.
 | --- | --- | --- |
 | `missing required: 'server', 'type'` | every server needs both | `server` is your identifier, `type` the technology |
 | `type: 'mongodb' is not one of [...]` | unsupported type | the closest listed type, or `custom` with details in `customProperties` |
-| `'host' is a required property` (or `database`, `schema`, `catalogUrl`, `location`...) | the type's own required fields | see the type in `docs/infrastructure-servers.md`; use `${VARS}` for values you don't want in git |
+| `'host' is a required property` (or `database`, `schema`, `catalogUrl`, `location`...) | the type's own required fields | see the type in [infrastructure-servers.md](odcs-docs/infrastructure-servers.md); use `${VARS}` for values you don't want in git |
 | `encoding: 65001 is not of type 'string'` | encoding is a name | `encoding: UTF-8` |
 
 ## SLA

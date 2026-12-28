@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: contract-from-notes
+expected_outcome: |
+  reservations.odcs.yaml validates and holds every fact in the DDL and notes that belongs in a contract, each in the
+  field ODCS has for it. What Priya hasn't settled, the load time and the rate plans, is not presented as agreed.
+context:
+  scaffold_script: place-files.sh

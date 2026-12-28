@@ -39,6 +39,10 @@ jobs:
       - run: ruff check .github skills tests && ruff format --check .github skills tests
       - run: pytest -q
       - run: python skills/odcs-data-contracts/scripts/selftest.py odcs
-      - name: The packaged schema is the one from the reviewed commit
+      - name: The copied schema and docs are the ones from the reviewed commit
         if: matrix.odcs-ref == 'reviewed'
-        run: cmp odcs/schema/odcs-json-schema-v3.2.0.json skills/odcs-data-contracts/assets/packaged-odcs-json-schema-v3.2.0.json
+        run: |
+          cmp odcs/schema/odcs-json-schema-v3.2.0.json skills/odcs-data-contracts/assets/packaged-odcs-json-schema-v3.2.0.json
+          mkdir "$RUNNER_TEMP/docs" && cp odcs/docs/*.md "$RUNNER_TEMP/docs"
+          diff -r "$RUNNER_TEMP/docs" skills/odcs-data-contracts/references/odcs-docs
+          cmp odcs/docs/context.md skills/odcs-context/references/odcs-docs/context.md
