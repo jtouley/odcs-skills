@@ -376,6 +376,12 @@ def warnings(doc, path: Path) -> list[tuple[str, str]]:
         for rx, msg in DEPRECATIONS:
             if re.search(rx, jp):
                 found.append((jp, msg))
+        if re.search(r"\.quality\[\d+\]\.must(Not)?Be$", jp) and (
+            isinstance(node, bool) or not isinstance(node, (int, float))
+        ):
+            found.append(
+                (jp, f"should be a number, not {node!r}. The docs say so; the JSON schema doesn't check.")
+            )
         if isinstance(node, dict):
             for k, v in node.items():
                 walk(v, f"{jp}.{k}")

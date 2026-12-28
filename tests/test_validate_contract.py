@@ -313,3 +313,19 @@ def test_the_result_line_names_the_schema_without_its_folders(tmp_path, monkeypa
     assert f"schema {NAME} sha256:" in line and "a-persons-name" not in line
     vc.main(["--json", "x.odcs.yaml"])
     assert json.loads(capsys.readouterr().out)[0]["schema"] == str(folder / NAME)
+
+
+@pytest.mark.parametrize(
+    ("value", "warned"),
+    [("0", False), ("1.5", False), ("zero", True), ("yes", True), ("'0'", True), ("[1]", True)],
+)
+@pytest.mark.parametrize("operator", ["mustBe", "mustNotBe"])
+def test_an_operator_that_is_not_a_number_is_a_warning(tmp_path, operator, value, warned):
+    contract = tmp_path / "x.odcs.yaml"
+    contract.write_text(
+        "apiVersion: v3.2.0\nkind: DataContract\nid: a\nversion: 1.0.0\nschema:\n- name: t\n  quality:\n"
+        f"  - {{type: sql, query: SELECT 1, {operator}: {value}}}\n"
+    )
+    status, report = run("--schema", PACKAGED, contract, cwd=tmp_path)
+    assert (status, report[0]["valid"]) == (0, True)
+    assert [w["path"] for w in report[0]["warnings"]] == [f"$.schema[0].quality[0].{operator}"] * warned

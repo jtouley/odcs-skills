@@ -53,6 +53,7 @@ error, or run the script, before renaming anything.
 | `'implementation' is a required property` | `type: custom` without it | add `engine` and `implementation` (a path, code or a mapping) |
 | `mustBeBetween: [100] is too short` | range operators take exactly two numbers | `mustBeBetween: [100, 120]` |
 | `` `mustBeLessThan` has an invalid value: 'five' is not of type 'number' `` | operators take numbers | write the number |
+| `WARNING $.schema[0].quality[0].mustBe: should be a number, not 'zero'` | the docs say `mustBe` and `mustNotBe` take a number, but the schema lets anything through | `mustBe: 0` |
 | `dimension: 'validity' is not one of [...]` | not an ODCS dimension | `accuracy completeness conformity consistency coverage timeliness uniqueness`; validity is usually `conformity` |
 | `` `element` is not allowed here `` | v2-style targeting | delete it: a rule applies to the object/property it is nested under |
 | `` `rule` is not allowed here `` | deprecated v2 key | use `metric` with an operator, or `sql`/`custom` |

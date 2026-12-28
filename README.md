@@ -168,7 +168,8 @@ python skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sa
 - **Exit status.** 0 when every contract is valid (warnings allowed), 1 when any is invalid, 2 when any
   couldn't be checked (it is missing or isn't YAML, or no usable schema was found) or the script couldn't run.
   Contracts that can be checked are still reported.
-- **Warnings.** Deprecated fields such as top-level `dataProduct` and `quality[].rule`.
+- **Warnings.** Deprecated fields such as top-level `dataProduct` and `quality[].rule`, and a `mustBe` that isn't a
+  number, which the docs require and the schema doesn't check.
 
 ## Limitations
 

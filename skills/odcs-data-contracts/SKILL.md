@@ -4,9 +4,10 @@ description: >-
   Write, convert, validate, fix and review data contracts in the Open Data Contract Standard (ODCS,
   Bitol, `*.odcs.yaml`, `kind: DataContract`). Use it whenever someone wants a data contract for a
   table, view, topic, API or dataset; turns SQL DDL, a dbt schema.yml, a JSON/Avro schema, a sample
-  file or a plain description into ODCS; asks why a contract fails schema validation; wants quality
-  rules, SLAs, relationships or servers added to a contract; upgrades an older ODCS (v2.x,
-  v3.0/v3.1) contract; or wants a contract kept in sync with dbt models. Use it even when they just
+  file or a plain description into ODCS; wants a contract or `*.odcs.yaml` file reviewed, checked or
+  commented on, even one that already validates; asks why one fails validation; wants quality rules,
+  SLAs, relationships or servers added; upgrades an older ODCS (v2.x, v3.0/v3.1) contract; or wants
+  a contract kept in sync with dbt models. Use it even when they just
   say "data contract" or "schema contract" without naming ODCS. For guidance aimed at AI agents and
   BI tools (the `context` block, synonyms, measures), use odcs-context instead.
 license: Apache-2.0
