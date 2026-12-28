@@ -133,8 +133,11 @@ def test_offline_the_packaged_schema_does_not_stand_in_for_another_ref_or_versio
     assert run(contract, cwd=tmp_path, env=env) == (2, None)
 
 
-def test_the_packaged_schema_is_not_taken_for_the_projects_own():
-    assert vc.find_schema("v3.2.0", [PACKAGED.parent]) is None
+def test_the_packaged_schema_is_not_taken_for_the_projects_own(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / PACKAGED.name).write_text("{}")
+    assert vc.find_schema("v3.2.0", [tmp_path]) is None
 
 
 def test_an_unexpected_error_does_not_say_the_contract_is_invalid(tmp_path):
