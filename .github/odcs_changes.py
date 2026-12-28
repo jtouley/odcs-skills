@@ -17,8 +17,8 @@ from pathlib import Path
 
 REVIEWED = Path(__file__).with_name("odcs-reviewed")
 SKILLS = Path(__file__).parents[1] / "skills"
-PAGES = ":(glob)docs/*.md"  # the pages the skills copy, and none from the folders below
-PATHS = [PAGES, ":(glob)docs/*.yaml", "CHANGELOG.md", "schema/odcs-json-schema-v3.2.0.json"]
+PAGES = ":(glob)docs/*.md"  # the pages the skills copy, and none from the folders below. The YAML examples are in those.
+PATHS = [PAGES, "docs/*.yaml", "CHANGELOG.md", "schema/odcs-json-schema-v3.2.0.json"]
 COMPARE = "https://github.com/bitol-io/open-data-contract-standard/compare/{}...{}"
 LIMIT = 45_000  # GitHub refuses an issue body over 65,536 characters
 

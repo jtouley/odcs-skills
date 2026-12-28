@@ -26,7 +26,12 @@ def odcs(tmp_path):
         for name, text in files.items():
             path = (
                 tmp_path
-                / {"doc": "docs/schema.md", "readme": "README.md", "example": "docs/examples/README.md"}[name]
+                / {
+                    "doc": "docs/schema.md",
+                    "readme": "README.md",
+                    "example": "docs/examples/README.md",
+                    "contract": "docs/examples/sla/a.odcs.yaml",
+                }[name]
             )
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
@@ -55,6 +60,12 @@ def test_a_docs_change_is_reported_with_its_diff_and_the_new_commit(odcs):
     body = changes.report(odcs.path, reviewed)
     for text in ("-status is required", "+status is optional", "Make status optional", f"Put `{head}` in"):
         assert text in body
+
+
+def test_a_change_to_an_example_contract_is_reported(odcs):
+    reviewed = odcs(doc="a\n", contract="a: 1\n")
+    odcs(contract="a: 2\n")
+    assert "+a: 2" in changes.report(odcs.path, reviewed)
 
 
 def test_text_from_the_standard_stays_inside_its_code_block(odcs):
