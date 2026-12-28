@@ -13,4 +13,4 @@ titled "Security contact request", with no details, and the maintainer will set 
 - **The workflows:** anything that lets untrusted input run, or gives a job more access than it needs.
 
 Report problems in the Data Contract CLI, which the skills use to check contracts, to
-[its own project](https://github.com/datacontract/datacontract-cli).
+[its own project](https://github.com/datacontract/datacontract-cli/security/policy).

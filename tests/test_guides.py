@@ -27,11 +27,14 @@ def test_the_required_top_level_fields_are_the_schemas():
     assert set(re.findall(r"`(\w+)`", said)) == set(SCHEMA["required"])
 
 
-def test_the_lint_notes_are_for_the_pinned_cli():
-    pyproject, notes = SKILLS.parent / "pyproject.toml", SKILL / "references" / "lint.md"
-    pinned = re.search(r"datacontract-cli==([\d.]+\d)", pyproject.read_text()).group(1)
-    checked = re.search(r"against version ([\d.]+\d)", notes.read_text()).group(1)
-    assert checked == pinned
+def test_the_cli_version_is_the_pinned_one_everywhere():
+    root = SKILLS.parent
+    pinned = re.search(r"datacontract-cli==([\d.]+\d)", (root / "pyproject.toml").read_text()).group(1)
+    notes = (SKILL / "references" / "lint.md").read_text()
+    assert re.search(r"against version ([\d.]+\d)", notes).group(1) == pinned
+    for page in [root / "README.md", *GUIDES]:
+        for shown in re.findall(r"datacontract lint (\d[\d.]*\d)", page.read_text()):
+            assert shown == pinned, page
 
 
 @pytest.mark.parametrize("snippet", SNIPPETS)
