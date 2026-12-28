@@ -59,3 +59,4 @@ Check these yourself. All of them pass:
 - a relationship to a table or column that isn't in the contract, or composite lists of different lengths
 - deprecated fields: top-level `dataProduct`, `slaDefaultElement` and `team` as a list
 - a field that belongs to another server type, such as `stream` on a `local` server
+- unknown fields inside a map's `key` or `value`
