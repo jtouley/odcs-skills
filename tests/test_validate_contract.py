@@ -291,12 +291,12 @@ def test_a_relative_cache_folder_is_left_alone(tmp_path, monkeypatch):
     assert not list(tmp_path.iterdir())
 
 
-def test_an_unquoted_no_is_not_turned_into_false(tmp_path):
+@pytest.mark.parametrize(("word", "quoted"), [("NO", "no"), ("on", "yes")])
+def test_an_unquoted_yes_or_no_is_not_turned_into_true_or_false(tmp_path, word, quoted):
     contract = example_in(tmp_path)
     contract.write_text(
         "apiVersion: v3.2.0\nkind: DataContract\nid: x\nversion: 1.0.0\nstatus: draft\n"
-        "schema:\n- name: t\n  properties:\n  - name: country\n    logicalType: string\n    enum: [NO]\n"
+        f"schema:\n- name: t\n  properties:\n  - name: answer\n    logicalType: string\n    enum: [{word}]\n"
     )
     message = run("--schema", PACKAGED, contract, cwd=tmp_path)[1][0]["errors"][0]["message"]
-    assert "quote it" in message
-    assert "false}" not in message
+    assert message.endswith(f'quote it: `{{"value": "{quoted}"}}`')

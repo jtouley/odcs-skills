@@ -281,7 +281,7 @@ def readable(e) -> str:
         if isinstance(value, bool):
             return (
                 f"{e.message}: each `{where[-2]}` entry is an object. YAML reads an unquoted yes, no, on or off "
-                f'as true or false, so if you meant the word, quote it: `{{"{key}": "no"}}`'
+                f'as true or false, so if you meant the word, quote it: `{{"{key}": "{"yes" if value else "no"}"}}`'
             )
         if key == "synonym":
             value = str(value)
