@@ -20,7 +20,7 @@ SKILLS = Path(__file__).parents[1] / "skills"
 PAGES = ":(glob)docs/*.md"  # the pages the skills copy, and none from the folders below
 PATHS = [PAGES, ":(glob)docs/*.yaml", "CHANGELOG.md", "schema/odcs-json-schema-v3.2.0.json"]
 COMPARE = "https://github.com/bitol-io/open-data-contract-standard/compare/{}...{}"
-LIMIT = 50_000  # GitHub refuses an issue body over 65,536 characters
+LIMIT = 45_000  # GitHub refuses an issue body over 65,536 characters
 
 
 def fenced(text: str, language: str = "") -> str:
@@ -56,6 +56,7 @@ def report(repo: Path, reviewed: str) -> str:
         cut = f"The diff is too long for an issue, so only the start is here. {COMPARE.format(reviewed, head)}\n\n"
     pages = [Path(p) for p in git("diff", "--name-only", reviewed, head, "--", PAGES).splitlines()]
     cited = "\n".join("\n".join([p.name, *(citing(p.name) or ["  (no guide points to it)"])]) for p in pages)
+    files = "\n".join(git("diff", "--stat=100", reviewed, head, "--", *PATHS).splitlines()[-50:])
     commits = git("log", "--no-merges", "--format=%h %cs %s", f"{reviewed}..{head}", "--", *PATHS)
     return f"""\
 The standard's `main` branch changed in the docs, changelog or schema since the skills were last reviewed against it.
@@ -69,11 +70,11 @@ put the new commit in `skills/odcs-data-contracts/references/SOURCE.md`. CI fail
 
 ## Files
 
-{fenced(git("diff", "--stat=100", reviewed, head, "--", *PATHS))}
+{fenced(files)}
 
 ## Where the skills use the changed pages
 
-{fenced(cited or "No docs page changed.")}
+{fenced(cited[:5000] or "No docs page changed.")}
 
 ## Commits
 
