@@ -40,6 +40,7 @@ def report(repo: Path, reviewed: str) -> str:
     if len(diff) > LIMIT:
         diff = diff[:LIMIT].rsplit("\n", 1)[0]
         cut = f"The diff is too long for an issue, so only the start is here. {COMPARE.format(reviewed, head)}\n\n"
+    files = "\n".join(git("diff", "--stat=100", reviewed, head, "--", *PATHS).splitlines()[-50:])
     commits = git("log", "--no-merges", "--format=%h %cs %s", f"{reviewed}..{head}", "--", *PATHS)
     return f"""\
 The standard's `main` branch changed in the docs, changelog or schema since the skills were last reviewed against it.
@@ -52,7 +53,7 @@ The standard's `main` branch changed in the docs, changelog or schema since the 
 
 ## Files
 
-{fenced(git("diff", "--stat=100", reviewed, head, "--", *PATHS))}
+{fenced(files)}
 
 ## Commits
 

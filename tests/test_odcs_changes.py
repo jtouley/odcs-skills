@@ -69,6 +69,14 @@ def test_a_long_diff_fits_in_an_issue(odcs):
     assert "only the start is here" in body
 
 
+def test_many_changed_files_fit_in_an_issue(odcs):
+    reviewed = odcs(doc="a\n")
+    for n in range(900):
+        (odcs.path / "docs" / f"{n:03}-{'long-name-' * 9}.md").write_text("a long line of text\n" * 10)
+    body = changes.report(odcs.path, (odcs(doc="b\n"), reviewed)[1])
+    assert len(body) < 65_536
+
+
 def test_a_reviewed_commit_that_is_gone_is_an_error(odcs):
     odcs(doc="a\n")
     with pytest.raises(subprocess.CalledProcessError):
