@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 # Copyright 2026 Jason Touleyrou
 # SPDX-License-Identifier: Apache-2.0
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["jsonschema>=4.18", "pyyaml"]
+# ///
 """Validate ODCS data contracts against the official JSON schema and explain failures.
 
-    python validate_contract.py contract.odcs.yaml [more.odcs.yaml ...]
+    uv run validate_contract.py contract.odcs.yaml [more.odcs.yaml ...]
         [--schema PATH] [--ref main|dev|<sha>] [--json]
 
 The schema is the one matching each contract's `apiVersion`, found in this order:
@@ -25,6 +29,9 @@ key against the schema's own definitions of that key to say what is actually wro
 A contract whose `apiVersion` has no schema (a 404 on the download) is reported as invalid,
 and the other contracts are still checked.
 
+`uv run` installs the two libraries it needs, PyYAML and jsonschema, by itself. With plain
+`python`, install them first.
+
 Exit status: 0 when every contract is valid (warnings allowed), 1 when any is invalid,
 2 on usage errors (file missing, unparseable YAML, schema download failed).
 """
@@ -45,7 +52,9 @@ try:
     import jsonschema
     import yaml
 except ImportError:  # pragma: no cover
-    sys.exit("Needs PyYAML and jsonschema>=4.18: pip install pyyaml jsonschema")
+    sys.exit(
+        "Needs PyYAML and jsonschema>=4.18. Run it with `uv run`, or: pip install pyyaml 'jsonschema>=4.18'"
+    )
 
 RAW = "https://raw.githubusercontent.com/bitol-io/open-data-contract-standard/{ref}/schema/odcs-json-schema-{version}.json"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "odcs-schemas"

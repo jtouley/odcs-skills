@@ -23,13 +23,6 @@ an agent with the skills installed wrote this, and left the owners and SLAs out:
 # TODO: team (owners) - not agreed yet, so left out.
 # TODO: slaProperties (freshness, retention, availability...) - not agreed yet, so left out.
 # ...
-      - name: customer_id
-        logicalType: integer
-        physicalType: BIGINT
-        description: The customer who placed the order (foreign key to customers.customer_id).
-        required: true
-        relationships:
-          - to: customers.customer_id
       - name: status
         logicalType: string
         physicalType: VARCHAR(16)
@@ -51,23 +44,23 @@ sales.odcs.yaml: VALID  [apiVersion v3.2.0; schema .../odcs-json-schema-v3.2.0.j
 That is an excerpt of one unedited run. The whole input and output are in
 [`examples/sales/`](examples/sales/).
 
-**Status:** version 0.1.0, new, and maintained by one person. It follows ODCS v3.2.0. The skills were written
-and tried with Claude Code. Other agents can install them, but I haven't tested how well they follow them. This
-is an independent project and is not part of Bitol, which maintains the standard.
+**Status:** version 0.1.0, maintained by one person, for ODCS v3.2.0. It's written and tried with Claude Code;
+other agents can install it, but I haven't tested how well they follow it. It's an independent project, not
+part of Bitol, and is listed on Bitol's page of
+[tools that support ODCS](https://github.com/bitol-io/open-data-contract-standard/blob/dev/vendors.md).
 
 ## Quick start
 
-You need Node.js for the installer, Python 3.9 or later for the validator, and an agent that supports Agent
-Skills (Claude Code, Codex, Gemini CLI, OpenCode and others).
+You need Node.js for the installer, [uv](https://docs.astral.sh/uv/) for the validator, and an agent that
+supports Agent Skills (Claude Code, Codex, Gemini CLI, OpenCode and others).
 
 ```bash
 cd your-project
 npx skills add jtouley/odcs-skills --yes   # both skills, without prompts
-pip install pyyaml "jsonschema>=4.18"      # the validator's two libraries
 ```
 
 The installer puts both skills in `.agents/skills/` and links them into your agent's own skills folder, such
-as `.claude/skills/`. Install both: `odcs-context` uses the validator from `odcs-data-contracts`.
+as `.claude/skills/`. Keep both: `odcs-context` uses the validator from `odcs-data-contracts`.
 
 Then ask your agent for a contract, for example "write an ODCS data contract for the tables in `orders.sql`".
 It loads the skill by itself. Its answer should end with the validator's result line, like the `VALID` line
@@ -147,9 +140,11 @@ of the standard to reach for.
 It runs without an agent. From a clone of this repository:
 
 ```bash
-pip install pyyaml "jsonschema>=4.18"
-python skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sales.odcs.yaml examples/broken.odcs.yaml
+uv run skills/odcs-data-contracts/scripts/validate_contract.py examples/sales/sales.odcs.yaml examples/broken.odcs.yaml
 ```
+
+`uv run` fetches the two libraries it needs. Without uv, use Python 3.9 or later, run
+`pip install pyyaml "jsonschema>=4.18"` and replace `uv run` with `python`.
 
 | Option | What it does |
 | --- | --- |
@@ -187,11 +182,10 @@ Report a contract the agent got wrong, or a field it missed, in an
 them. Pull requests are welcome. Before opening one:
 
 ```bash
-pip install pyyaml "jsonschema>=4.18" pytest ruff
-ruff check skills tests && ruff format --check skills tests
-pytest -q
+uv run ruff check && uv run ruff format --check
+uv run pytest -q
 git clone https://github.com/bitol-io/open-data-contract-standard.git odcs
-python skills/odcs-data-contracts/scripts/selftest.py odcs
+uv run skills/odcs-data-contracts/scripts/selftest.py odcs
 ```
 
 `selftest.py` runs the validator over the ODCS project's own files: every contract in `docs/examples/` must
@@ -199,7 +193,7 @@ pass, and every one in `src/script/negative-tests/` must fail with an explained 
 [CI](.github/workflows/ci.yml) runs all of this against the standard's `main` and `dev` branches on every
 change and once a week, so a change to the standard that the skills don't cover shows up as a failure.
 
-For questions about ODCS itself, ask the [Bitol community](https://bitol.io).
+Report a security problem privately, as [SECURITY.md](SECURITY.md) describes. For questions about ODCS itself, ask the [Bitol community](https://bitol.io).
 
 ## Licence
 

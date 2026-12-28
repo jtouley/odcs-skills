@@ -98,7 +98,7 @@ Then validate. If the `odcs-data-contracts` skill is installed alongside this on
 (`scripts/validate_contract.py` in that skill's folder):
 
 ```bash
-python ../odcs-data-contracts/scripts/validate_contract.py path/to/contract.odcs.yaml
+uv run ../odcs-data-contracts/scripts/validate_contract.py path/to/contract.odcs.yaml
 ```
 
 Otherwise validate against the ODCS JSON schema for the contract's `apiVersion` with any draft 2019-09

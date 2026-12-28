@@ -1,3 +1,4 @@
+extend-exclude = ["odcs"]
 line-length = 110
 target-version = "py39"
 

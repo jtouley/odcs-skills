@@ -43,12 +43,13 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    odcs-context skill, which interviews the user, rather than writing it from the schema alone.
 4. **Validate, then fix until valid.**
    ```bash
-   python scripts/validate_contract.py path/to/contract.odcs.yaml   # path relative to this skill's folder
+   uv run scripts/validate_contract.py path/to/contract.odcs.yaml   # path relative to this skill's folder
    ```
    It picks the schema matching `apiVersion` (a local copy if one is in the project, else a download, cached),
    reports the root cause of each error rather than jsonschema's often misleading top-level message, and
    warns about deprecated fields. Look up unfamiliar errors in [references/errors.md](references/errors.md).
-   Needs `pyyaml` and `jsonschema`; if they can't be installed, say the contract is unvalidated.
+   `uv run` installs its two libraries by itself. Without uv, use `python` with `pyyaml` and `jsonschema`
+   installed. If neither works, say the contract is unvalidated.
 5. **Report.** Say what the contract covers, what you inferred and from what, and what is left as a
    `TODO` for the user to decide. Paste the validator's final line so the user sees which schema it passed.
 

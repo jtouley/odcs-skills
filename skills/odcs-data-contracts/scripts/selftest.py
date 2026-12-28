@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 # Copyright 2026 Jason Touleyrou
 # SPDX-License-Identifier: Apache-2.0
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["jsonschema>=4.18", "pyyaml"]
+# ///
 """Check validate_contract.py against an ODCS checkout's own fixtures.
 
-    python selftest.py /path/to/open-data-contract-standard [--version v3.2.0]
+    uv run selftest.py /path/to/open-data-contract-standard [--version v3.2.0]
 
 Every docs/examples/*/*.odcs.yaml must validate, every src/script/negative-tests/*.odcs.yaml must be
 rejected, and no rejection may fall back to jsonschema's raw "Unevaluated properties" message (the
