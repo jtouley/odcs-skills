@@ -193,7 +193,7 @@ them. Pull requests are welcome. Before opening one:
 
 ```bash
 pip install pyyaml "jsonschema>=4.18" pytest ruff
-ruff check skills tests && ruff format --check skills tests
+ruff check .github skills tests && ruff format --check .github skills tests
 pytest -q
 git clone https://github.com/bitol-io/open-data-contract-standard.git odcs
 python skills/odcs-data-contracts/scripts/selftest.py odcs
@@ -201,8 +201,11 @@ python skills/odcs-data-contracts/scripts/selftest.py odcs
 
 `selftest.py` runs the validator over the ODCS project's own files: every contract in `docs/examples/` must
 pass, and every one in `src/script/negative-tests/` must fail with an explained error.
-[CI](.github/workflows/ci.yml) runs all of this against the standard's `main` and `dev` branches on every
-change and once a week, so a change to the standard that the skills don't cover shows up as a failure.
+[CI](.github/workflows/ci.yml) runs all of this on every change, against the ODCS commit the skills were last
+reviewed against ([`.github/odcs-reviewed`](.github/odcs-reviewed)), and once a week against the standard's
+`main` and `dev` branches. Another [weekly check](.github/workflows/odcs-changes.yml) compares that commit with
+`main` and opens an issue with the diff if the docs, changelog or schema changed. A person then decides what the
+skills need.
 
 For questions about ODCS itself, ask the [Bitol community](https://bitol.io).
 
