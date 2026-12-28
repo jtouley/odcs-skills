@@ -54,7 +54,8 @@ jobs: produce YAML that validates, and keep every claim in it traceable to somet
    a cache in the home folder, which many agent sandboxes block. If neither works, say the contract is
    unvalidated.
 5. **Report.** Say what the contract covers, what you inferred and from what (name each `enum`, limit,
-   `required` or key that no one stated), and what is left as a `TODO` for the user to decide. End with the validator's result line, copied exactly:
+   `required` or key that no one stated), and what is left as a `TODO` for the user to decide. End with the
+   validator's result line, copied exactly:
    ```text
    orders.odcs.yaml: VALID  [apiVersion v3.2.0; schema .../odcs-json-schema-v3.2.0.json sha256:015669375144]
    ```
