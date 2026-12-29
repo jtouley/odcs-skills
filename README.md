@@ -1,8 +1,9 @@
 # odcs-skills
 
-Two [Agent Skills](https://agentskills.io) that make an AI coding agent write
-[Open Data Contract Standard](https://github.com/bitol-io/open-data-contract-standard) (ODCS) data contracts
-with the fields the standard already has and without made-up facts, and check them with the
+Two [Agent Skills](https://agentskills.io) for writing, reviewing and upgrading data contracts in the
+[Open Data Contract Standard](https://github.com/bitol-io/open-data-contract-standard) (ODCS). A data contract is a
+YAML file that says what a dataset contains and what its users can rely on. The skills tell an AI coding agent to use
+the fields the standard already has, leave out promises nobody made, and check the result with the
 [Data Contract CLI](https://cli.datacontract.com).
 
 [![CI](https://github.com/jtouley/odcs-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/jtouley/odcs-skills/actions/workflows/ci.yml)
@@ -55,8 +56,8 @@ which maintains the standard.
 
 ## Quick start
 
-You need Node.js for the installer, [uv](https://docs.astral.sh/uv/) for the Data Contract CLI, and an agent that
-supports Agent Skills (Claude Code, Codex, Gemini CLI, OpenCode and others).
+You need Node.js 22.20 or newer for the installer, [uv](https://docs.astral.sh/uv/) for the Data Contract CLI, and an
+agent that supports Agent Skills (Claude Code, Codex, Gemini CLI, OpenCode and others).
 
 ```bash
 cd your-project
@@ -86,7 +87,22 @@ cp -R odcs-skills/skills/odcs-data-contracts odcs-skills/skills/odcs-context you
 | [`odcs-data-contracts`](skills/odcs-data-contracts/SKILL.md) | Write a contract from DDL, dbt, a schema or a description. Check one and explain failures. Fix, review or upgrade an older one. | "Why does `payments.odcs.yaml` fail validation?" |
 | [`odcs-context`](skills/odcs-context/SKILL.md) | Build the v3.2.0 `context` block (guidance for AI agents), synonyms and measures by asking the data's owner. | "Add guidance for AI agents to this contract. Ask me what you need to know." |
 
-Three rules run through both:
+### What to use for the rest
+
+The skills here are about the contract itself, plus [a guide](skills/odcs-data-contracts/references/dbt.md) to keeping
+it in sync with dbt models. To test real data against it, find breaking changes, run checks in CI, or export to dbt,
+SQL and other formats, use the
+[skills from the Data Contract CLI project](https://github.com/datacontract/datacontract-skills):
+
+```bash
+npx skills add datacontract/datacontract-skills --yes
+```
+
+Their set can write contracts too, and can import one from a live database. The two install side by side. When I tried
+both together in Claude Code, it picked these skills to write, review and upgrade contracts, and theirs for the other
+jobs.
+
+### Three rules
 
 - **Use the standard's field when it has one.** `enum` for a closed list of values, `relationships` for a
   foreign key, `context` for guidance to AI agents. Custom properties are for what the standard doesn't cover.
@@ -136,9 +152,10 @@ of the standard to reach for.
 
 - **Lint checks the shape, not your choices.** It passes a contract that uses a made-up property where `enum` would do.
   Only the skill's instructions cover that, and an agent can still ignore them.
-- **Small evidence.** I ran three tasks once each, scored on checks I wrote myself: 16 of 16 passed with the
-  skills and 12 without. The tasks are in [`evals/`](evals/), with six added since, for mistakes that turned up
-  in Codex and Antigravity and to compare versions of the guides. Nobody else has measured it.
+- **Small evidence.** I ran the nine tasks in [`evals/`](evals/) once each in Claude Code and Codex, scored on checks I
+  wrote myself: 150 of 154 passed with the skills and 135 without. A smaller Claude model, run twice on each task, passed
+  148 of 154 with them and 106 without. The tasks were written while building the skills, so they favour them, and
+  nobody else has measured it.
 - **ODCS v3.2.0 only for writing.** `datacontract lint` also checks v3.0 and v3.1 contracts, but the authoring guidance
   is written for v3.2.0.
 - **It doesn't replace the standard.** The
