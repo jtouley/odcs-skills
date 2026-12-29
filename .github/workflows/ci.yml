@@ -25,15 +25,16 @@ jobs:
           ref: ${{ steps.reviewed.outputs.commit }}
           path: odcs
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.11.32"
           python-version: "3.14" # the newest that datacontract-cli 1.3.1 supports
-      - run: pip install pyyaml "jsonschema>=4.18" pytest ruff datacontract-cli==1.3.1
-      - run: ruff check .github tests && ruff format --check .github tests
-      - run: pytest -q
+      - run: uv sync --locked
+      - run: uv run ruff check .github tests && uv run ruff format --check .github tests
+      - run: uv run pytest -q
       - name: The README's example contract passes lint, with no warnings (for those, its exit status is 0 too)
         run: |
-          datacontract lint --all-errors --no-inline-references --output-format json --output "$RUNNER_TEMP/lint.json" \
+          uv run datacontract lint --all-errors --no-inline-references --output-format json --output "$RUNNER_TEMP/lint.json" \
             examples/sales/sales.odcs.yaml
           jq -e '.result == "passed"' "$RUNNER_TEMP/lint.json"
       - name: The copied schema and docs are the ones from the reviewed commit
